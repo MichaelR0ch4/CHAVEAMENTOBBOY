@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>ALL STREET ROCK | Chaveamento Oficial Vermelho vs Azul</title>
+
+  <!-- Fontes de Grafite, Hip-Hop & Telão -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Montserrat:ital,wght@0,400;0,700;0,900;1,900&family=Permanent+Marker&family=Teko:wght@600;700&display=swap" rel="stylesheet">
+
+  <!-- Ícones Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+  <!-- CSS Base + CSS de Renderização do Chaveamento Separado -->
+  <link rel="stylesheet" href="estilos_base.css">
+  <link rel="stylesheet" href="render_chaveamento.css">
+</head>
+<body>
+
+  <!-- FUNDO 3D WEBGL (ILUMINAÇÃO VERMELHA À ESQUERDA E AZUL À DIREITA) -->
+  <div class="area-webgl-3d">
+    <canvas id="tela3D"></canvas>
+  </div>
+
+  <!-- FILTRO SVG PARA AURA DE ENERGIA NO DUELO -->
+  <svg class="filtros-svg-ocultos">
+    <defs>
+      <filter id="chama-plasma" x="-20%" y="-20%" width="140%" height="140%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.04 0.08" numOctaves="3" result="noise" seed="5">
+          <animate attributeName="baseFrequency" dur="6s" values="0.04 0.08;0.05 0.12;0.04 0.08" repeatCount="indefinite"/>
+        </feTurbulence>
+        <feDisplacementMap in="SourceGraphic" in2="noise" scale="22" xChannelSelector="R" yChannelSelector="G"/>
+      </filter>
+    </defs>
+  </svg>
+
+  <!-- PAINEL PRINCIPAL DO TELÃO (DIVIDIDO EM VERMELHO VS AZUL) -->
+  <div class="painel-telao formato-4x4" id="painelTelao">
+
+    <!-- CABEÇALHO PRINCIPAL -->
+    <header class="cabecalho-principal">
+      <div class="marca-evento">
+        <img src="assets/all_street_rock.png" alt="All Street Rock" class="logo-evento-img" onerror="this.style.display='none'">
+        <div class="texto-logo-evento">
+          <span class="sub-logo">ALL STREET</span>
+          <h1 class="titulo-logo-principal">ROCK</h1>
+          <span class="ano-logo">2026</span>
+        </div>
+      </div>
+
+      <div class="cabecalho-centro">
+        <h2 class="titulo-categoria" id="tituloCategoria" title="Clique para editar o título">ALL STYLE 1X1 BATTLE</h2>
+        <span class="subtitulo-evento" id="subtituloEvento">LADO VERMELHO VS LADO AZUL • TELÃO 4X4</span>
+      </div>
+
+      <div class="barra-ferramentas-rapidas">
+        <select id="seletorModeloChaveamentoTopo" class="seletor-modelo-topo" title="Escolher modelo do chaveamento para começar">
+          <option value="16">16 Competidores</option>
+          <option value="8">8 Competidores</option>
+          <option value="4">4 Competidores</option>
+        </select>
+        <button class="botao-ferramenta" id="botaoSom" title="Ligar/Desligar Som (M)"><i class="fa-solid fa-volume-high"></i></button>
+        <button class="botao-ferramenta" id="botaoCadastroCompetidores" title="Configurações e Upload de Fotos dos Participantes"><i class="fa-solid fa-users-gear"></i></button>
+        <button class="botao-ferramenta" id="botaoCadastroPatrocinadores" title="Patrocinadores (Entre Batalhas e Rodapé)"><i class="fa-solid fa-rectangle-ad"></i></button>
+        <button class="botao-ferramenta" id="botaoDispararVinheta" title="Passagem Entre Batalhas / Patrocinadores (P)"><i class="fa-solid fa-bullhorn"></i></button>
+        <button class="botao-ferramenta" id="botaoTelaoLimpo" title="Modo Telão Limpo (T)"><i class="fa-solid fa-tv"></i></button>
+        <button class="botao-ferramenta ferramenta-ativa" id="botaoTravar3D" title="Travar Alinhamento 3D no Telão (L)"><i class="fa-solid fa-crosshairs"></i></button>
+        <button class="botao-ferramenta" id="botaoReiniciarChave" title="Reiniciar Chaveamento"><i class="fa-solid fa-arrow-rotate-left"></i></button>
+        <button class="botao-ferramenta" id="botaoAlternarFormato" title="Alternar Formato (4x4 / 16:9 / 4:3)"><i class="fa-solid fa-expand"></i></button>
+        <button class="botao-ferramenta" id="botaoTelaCheia" title="Tela Cheia (F11 / F)"><i class="fa-solid fa-display"></i></button>
+      </div>
+    </header>
+
+    <!-- PALCO DO CHAVEAMENTO (VERMELHO À ESQUERDA | CENTRO | AZUL À DIREITA) -->
+    <main class="palco-chaveamento" id="palcoChaveamento">
+
+      <!-- CAMADA DE LINHAS SVG DINÂMICAS (ESQUERDA VERMELHA, DIREITA AZUL) -->
+      <svg class="camada-linhas-svg" id="camadaLinhasSvg">
+        <g id="grupoLinhasBase"></g>
+        <g id="grupoLinhasAtivas"></g>
+      </svg>
+
+      <!-- ALA ESQUERDA: LADO VERMELHO (VERMELHO VS VERMELHO ATÉ A FINAL) -->
+      <section class="ala-chaveamento ala-vermelha" id="alaVermelha">
+        <div class="coluna-fase coluna-oitavas" id="colunaOitavasVermelho">
+          <div class="rotulo-fase">OITAVAS • VERMELHO</div>
+          <div class="grupo-confrontos" id="grupoOitavasVermelho"></div>
+        </div>
+
+        <div class="coluna-fase coluna-quartas" id="colunaQuartasVermelho">
+          <div class="rotulo-fase">QUARTAS • VERMELHO</div>
+          <div class="grupo-confrontos" id="grupoQuartasVermelho"></div>
+        </div>
+      </section>
+
+      <!-- ARENA CENTRAL: GRANDE FINAL (VERMELHO VS AZUL) & SEMIFINAIS -->
+      <section class="arena-centro">
+
+        <!-- TOPO: GRANDE FINAL -->
+        <div class="podio-grande-final">
+          <div class="rotulo-grande-final">
+            <i class="fa-solid fa-trophy"></i>
+            <span>GRANDE FINAL • VERMELHO VS AZUL</span>
+            <i class="fa-solid fa-trophy"></i>
+          </div>
+
+          <div class="cartao-confronto-final" id="cartaoFinal">
+            <!-- Finalista Lado Vermelho -->
+            <div class="finalista-slot lado-vermelho" id="finalistaVermelho" onclick="painel.coroarCampeao(0)" title="Clique para coroar Campeão">
+              <div class="avatar-finalista" id="fotoFinalistaVermelho"></div>
+              <div class="info-finalista">
+                <span class="nome-finalista" id="nomeFinalistaVermelho">FINALISTA VERMELHO</span>
+                <span class="crew-finalista" id="crewFinalistaVermelho">ESPERANDO SEMIFINAL</span>
+              </div>
+              <button class="botao-coroar-campeao" title="Coroar Campeão!" onclick="event.stopPropagation(); painel.coroarCampeao(0)">
+                <i class="fa-solid fa-crown"></i>
+              </button>
+            </div>
+
+            <!-- Emblema Central X da Final -->
+            <div class="emblema-versus-final" id="botaoAbrirDueloFinal" title="Abrir Duelo 1x1 da Grande Final">
+              <div class="x-grafite-final">X</div>
+              <span class="etiqueta-disputa-final">DISPUTA FINAL</span>
+            </div>
+
+            <!-- Finalista Lado Azul -->
+            <div class="finalista-slot lado-azul" id="finalistaAzul" onclick="painel.coroarCampeao(1)" title="Clique para coroar Campeão">
+              <div class="avatar-finalista" id="fotoFinalistaAzul"></div>
+              <div class="info-finalista">
+                <span class="nome-finalista" id="nomeFinalistaAzul">FINALISTA AZUL</span>
+                <span class="crew-finalista" id="crewFinalistaAzul">ESPERANDO SEMIFINAL</span>
+              </div>
+              <button class="botao-coroar-campeao" title="Coroar Campeão!" onclick="event.stopPropagation(); painel.coroarCampeao(1)">
+                <i class="fa-solid fa-crown"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- ANÚNCIO DO CAMPEÃO -->
+          <div class="anuncio-campeao oculto" id="caixaCampeao">
+            <div class="selo-campeao">🏆 GRANDE CAMPEÃO ALL STREET ROCK 2026 🏆</div>
+            <div class="nome-campeao" id="nomeCampeaoFinal">COMPETIDOR</div>
+            <div class="crew-campeao" id="crewCampeaoFinal">CREW</div>
+          </div>
+        </div>
+
+        <!-- BASE CENTRAL: SEMIFINAIS (VERMELHA À ESQUERDA | AZUL À DIREITA) -->
+        <div class="area-semifinais">
+          <div class="caixa-semifinal ala-vermelha" id="caixaSemiVermelho">
+            <div class="rotulo-semifinal">SEMIFINAL VERMELHA</div>
+            <div class="lista-slots-semifinal" id="listaSemiVermelho"></div>
+          </div>
+
+          <div class="ponte-energia-semis">
+            <div class="pulso-ponte"></div>
+          </div>
+
+          <div class="caixa-semifinal ala-azul" id="caixaSemiAzul">
+            <div class="rotulo-semifinal">SEMIFINAL AZUL</div>
+            <div class="lista-slots-semifinal" id="listaSemiAzul"></div>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- ALA DIREITA: LADO AZUL (AZUL VS AZUL ATÉ A FINAL) -->
+      <section class="ala-chaveamento ala-azul" id="alaAzul">
+        <div class="coluna-fase coluna-quartas" id="colunaQuartasAzul">
+          <div class="rotulo-fase">QUARTAS • AZUL</div>
+          <div class="grupo-confrontos" id="grupoQuartasAzul"></div>
+        </div>
+
+        <div class="coluna-fase coluna-oitavas" id="colunaOitavasAzul">
+          <div class="rotulo-fase">OITAVAS • AZUL</div>
+          <div class="grupo-confrontos" id="grupoOitavasAzul"></div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- RODAPÉ LED DE PATROCINADORES -->
+    <footer class="rodape-patrocinadores">
+      <div class="esteira-patrocinadores" id="esteiraPatrocinadores"></div>
+    </footer>
+
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- TELA DE DUELO 1X1 (VERMELHO VS AZUL + FOTOS SE BATENDO + TEMPO)       -->
+  <!-- ===================================================================== -->
+  <div class="tela-duelo-sobreposicao oculto" id="telaDuelo">
+    <canvas id="canvasLinhasVelocidade" class="canvas-linhas-velocidade"></canvas>
+    <div class="faiscas-choque-container" id="containerFaiscasChoque"></div>
+
+    <div class="cabecalho-duelo">
+      <div>
+        <div class="titulo-fase-duelo" id="tituloFaseDuelo">OITAVAS DE FINAL • CONFRONTO 1</div>
+        <div class="selo-modo-duelo" id="avisoTempoEsgotadoDuelo"><i class="fa-solid fa-fire"></i> BATALHA ALL STYLE 1X1</div>
+      </div>
+
+      <!-- Módulo de Tempo Configurável + Choque + Ver Fotos de Perto -->
+      <div class="modulo-cronometro-duelo">
+        <div class="barra-presets-tempo">
+          <button class="botao-tempo-preset" data-segundos="30">30s</button>
+          <button class="botao-tempo-preset ativo" data-segundos="45">45s</button>
+          <button class="botao-tempo-preset" data-segundos="60">60s</button>
+          <button class="botao-tempo-preset" data-segundos="90">90s</button>
+          <button class="botao-tempo-preset" data-segundos="120">120s</button>
+          <button class="botao-tempo-preset" data-segundos="999">LIVRE</button>
+          <input type="number" id="entradaTempoPersonalizado" class="entrada-tempo-personalizado" min="5" max="600" placeholder="Seg" title="Definir tempo em segundos">
+        </div>
+
+        <div class="caixa-cronometro">
+          <button class="botao-ajuste-tempo" id="botaoMenos5s" title="-5 segundos">-5s</button>
+          <span class="visor-tempo" id="visorTempo">45</span>
+          <button class="botao-ajuste-tempo" id="botaoMais5s" title="+5 segundos">+5s</button>
+          <div class="controles-tempo">
+            <button class="botao-controle-tempo" id="botaoIniciarPausarTempo" title="Iniciar/Pausar (Espaço)"><i class="fa-solid fa-play"></i></button>
+            <button class="botao-controle-tempo" id="botaoReiniciarTempo" title="Reiniciar Tempo"><i class="fa-solid fa-rotate-left"></i></button>
+          </div>
+          <div class="trilha-progresso-tempo"><div class="preenchimento-progresso-tempo" id="progressoTempo"></div></div>
+        </div>
+
+        <button class="botao-choque-fotos" id="botaoChoqueFotos" title="Fotos se batendo e tremendo (Atalho: B)">
+          <i class="fa-solid fa-hand-fist"></i> <span>CHOQUE DE FOTOS! (B)</span>
+        </button>
+
+        <button class="botao-ver-perto" id="botaoVerFotosPerto" title="Aproximar fotos de ambos lado a lado (Z)">
+          <i class="fa-solid fa-magnifying-glass-plus"></i> <span>FOTOS DE PERTO</span>
+        </button>
+      </div>
+
+      <button class="botao-fechar-duelo" id="botaoFecharDuelo" title="Fechar Duelo (ESC)">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+    <div class="palco-duelo" id="palcoDuelo">
+      <!-- LUTADOR 1 (CANTO VERMELHO) -->
+      <div class="lado-lutador-duelo canto-vermelho" id="ladoLutador1">
+        <div class="aura-energia-duelo aura-vermelha"></div>
+        <div class="moldura-foto-duelo" id="molduraFoto1">
+          <img id="fotoHeroi1" class="foto-heroi-duelo" src="" alt="Competidor 1">
+        </div>
+
+        <div class="painel-status-lutador">
+          <div class="etiqueta-canto-duelo"><i class="fa-solid fa-bolt"></i> CANTO VERMELHO</div>
+          <h2 class="nome-lutador-duelo" id="nomeHeroi1">COMPETIDOR 1</h2>
+          <div class="tags-lutador-duelo">
+            <span class="tag-meta tag-crew" id="crewHeroi1">CREW</span>
+            <span class="tag-meta tag-estilo-vermelho" id="estiloHeroi1">ALL STYLE</span>
+          </div>
+          <div class="resumo-bio-duelo">
+            <p class="texto-resumo-bio" id="bioHeroi1">Descrição do competidor...</p>
+            <button class="botao-ver-ficha" onclick="painel.abrirFichaDoDuelo(0)"><i class="fa-solid fa-circle-info"></i> Ficha Completa</button>
+          </div>
+          <button class="botao-declarar-vencedor botao-vence-vermelho" onclick="painel.declararVencedorDuelo(0)">
+            <i class="fa-solid fa-trophy"></i> DECLARAR VENCEDOR
+          </button>
+        </div>
+      </div>
+
+      <!-- CENTRO VS -->
+      <div class="centro-vs-duelo" id="centroVsDuelo">
+        <div class="logo-vs-duelo">
+          <span class="letra-v">V</span>
+          <span class="letra-s">S</span>
+        </div>
+        <div class="onda-choque-vs" id="ondaChoqueVs"></div>
+      </div>
+
+      <!-- LUTADOR 2 (CANTO AZUL) -->
+      <div class="lado-lutador-duelo canto-azul" id="ladoLutador2">
+        <div class="aura-energia-duelo aura-azul"></div>
+        <div class="moldura-foto-duelo" id="molduraFoto2">
+          <img id="fotoHeroi2" class="foto-heroi-duelo" src="" alt="Competidor 2">
+        </div>
+
+        <div class="painel-status-lutador">
+          <div class="etiqueta-canto-duelo"><i class="fa-solid fa-bolt"></i> CANTO AZUL</div>
+          <h2 class="nome-lutador-duelo" id="nomeHeroi2">COMPETIDOR 2</h2>
+          <div class="tags-lutador-duelo">
+            <span class="tag-meta tag-crew" id="crewHeroi2">CREW</span>
+            <span class="tag-meta tag-estilo-azul" id="estiloHeroi2">ALL STYLE</span>
+          </div>
+          <div class="resumo-bio-duelo">
+            <p class="texto-resumo-bio" id="bioHeroi2">Descrição do competidor...</p>
+            <button class="botao-ver-ficha" onclick="painel.abrirFichaDoDuelo(1)"><i class="fa-solid fa-circle-info"></i> Ficha Completa</button>
+          </div>
+          <button class="botao-declarar-vencedor botao-vence-azul" onclick="painel.declararVencedorDuelo(1)">
+            <i class="fa-solid fa-trophy"></i> DECLARAR VENCEDOR
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SPLASH DE VITÓRIA -->
+    <div class="splash-vitoria-duelo oculto" id="splashVitoriaDuelo">
+      <div>
+        <div style="font-family: var(--fonte-bebas); font-size: 1.5rem; letter-spacing: 4px; color: #fff;">K.O. • CLASSIFICADO!</div>
+        <div class="titulo-vencedor-splash" id="tituloVencedorSplash">COMPETIDOR VENCEU!</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL CRUD: CADASTRO DE COMPETIDORES & UPLOAD PARA O BANCO DE DADOS   -->
+  <!-- ===================================================================== -->
+  <div class="sobreposicao-modal oculto" id="modalCadastroCompetidores">
+    <div class="cartao-modal">
+      <div class="cabecalho-modal">
+        <div>
+          <h3><i class="fa-solid fa-users-gear"></i> CADASTRO OFICIAL DE COMPETIDORES (BANCO SQLITE)</h3>
+          <span class="subtitulo-modal">Crie, edite, faça upload de fotos salvas em pasta/banco e defina as descrições</span>
+        </div>
+        <button class="botao-fechar-modal" id="botaoFecharModalCompetidores"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <div class="corpo-modal">
+        <div class="barra-ferramentas-modal">
+          <div class="abas-modal">
+            <button class="botao-aba-modal ativo" id="abaFichasIndividuais"><i class="fa-solid fa-address-card"></i> Fichas (Lado Vermelho / Azul)</button>
+            <button class="botao-aba-modal" id="abaColagemLote"><i class="fa-solid fa-list"></i> Lista Rápida em Lote</button>
+          </div>
+          <div class="acoes-ferramentas-modal">
+            <button class="botao-ferramenta-menor" id="botaoSortearChaves"><i class="fa-solid fa-shuffle"></i> Sortear Chaves</button>
+            <button class="botao-ferramenta-menor" id="botaoExportarBanco"><i class="fa-solid fa-download"></i> Exportar Backup</button>
+            <label class="botao-ferramenta-menor" style="cursor:pointer;">
+              <i class="fa-solid fa-upload"></i> Restaurar Backup
+              <input type="file" id="arquivoRestaurarBackup" accept=".json" class="oculto" onchange="painel.importarBackupJson(event)">
+            </label>
+          </div>
+        </div>
+
+        <div id="visaoFichasIndividuais">
+          <div class="grade-editor-competidores" id="gradeEditorCompetidores"></div>
+        </div>
+
+        <div id="visaoColagemLote" class="oculto">
+          <div class="zona-colagem-lote">
+            <label>Cole os 16 nomes (1 por linha — opcional: "Nome - Crew - Estilo"):</label>
+            <textarea id="entradaListaLote" rows="8" placeholder="B-Boy Marcos - Força Break ES - Breaking Power&#10;B-Girl Sol - Vitória Street - Top Rock..."></textarea>
+            <button class="botao-principal" id="botaoAplicarLote"><i class="fa-solid fa-bolt"></i> Salvar Lista no Banco de Dados</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="rodape-modal">
+        <span style="font-size: 0.82rem; color: #bbb;"><i class="fa-solid fa-database"></i> Banco ativo: <code>banco/torneio.db</code> • Uploads salvos em <code>uploads/</code></span>
+        <button class="botao-principal" id="botaoSalvarCompetidores"><i class="fa-solid fa-check"></i> Salvar Tudo no Banco e Atualizar Telão</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL CRUD: PATROCINADORES & SISTEMA TELÃO FIFA                       -->
+  <!-- ===================================================================== -->
+  <div class="sobreposicao-modal oculto" id="modalPatrocinadores">
+    <div class="cartao-modal">
+      <div class="cabecalho-modal">
+        <div>
+          <h3><i class="fa-solid fa-rectangle-ad"></i> GERENCIADOR DE PATROCINADORES (SISTEMA FIFA)</h3>
+          <span class="subtitulo-modal">Upload de logos no banco de dados e controle de quando cada marca aparece no telão</span>
+        </div>
+        <button class="botao-fechar-modal" id="botaoFecharModalPatrocinadores"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <div class="corpo-modal">
+        <!-- Configurações de Exibição FIFA -->
+        <div class="caixa-config-patrocinio">
+          <div class="titulo-bloco-modal"><i class="fa-solid fa-sliders"></i> AUTOMAÇÃO DE EXIBIÇÃO NO TELÃO</div>
+          <div class="grade-config-patrocinio">
+            <div class="campo-config">
+              <label>Vinheta Lower Third (Estilo FIFA):</label>
+              <select id="selecaoModoFifa">
+                <option value="auto">Automático durante o evento</option>
+                <option value="inicio_luta">No início de cada batalha</option>
+                <option value="manual">Apenas disparo manual</option>
+                <option value="desativado">Desativado</option>
+              </select>
+            </div>
+            <div class="campo-config">
+              <label>Intervalo Automático (Segundos):</label>
+              <input type="number" id="entradaIntervaloFifa" min="15" max="300" value="45">
+            </div>
+            <div class="campo-config">
+              <label>Modo do Rodapé LED:</label>
+              <select id="selecaoModoRodape">
+                <option value="scroll">Carrossel contínuo</option>
+                <option value="fade">Destaque alternado</option>
+                <option value="static">Grade fixa</option>
+              </select>
+            </div>
+            <div class="campo-config" style="display:flex; flex-direction:column; gap:5px;">
+              <button class="botao-brilho" id="botaoTestarFifa"><i class="fa-solid fa-play"></i> Testar Lower Third FIFA</button>
+              <button class="botao-secundario" id="botaoTestarEntreBatalhas" style="font-size:0.9rem; padding:5px 10px;"><i class="fa-solid fa-forward-step"></i> Testar Passagem Entre Batalhas</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Cadastro de Novo Patrocinador -->
+        <div class="caixa-config-patrocinio">
+          <div class="titulo-bloco-modal"><i class="fa-solid fa-plus-circle"></i> CADASTRAR NOVO PATROCINADOR</div>
+          <div class="grade-novo-patrocinador">
+            <input type="text" id="novoPatrocinadorNome" placeholder="Nome da Marca">
+            <input type="text" id="novoPatrocinadorSlogan" placeholder="Slogan / Subtítulo">
+            <select id="novoPatrocinadorCategoria">
+              <option value="PATROCÍNIO MASTER">PATROCÍNIO MASTER</option>
+              <option value="PATROCÍNIO">PATROCÍNIO</option>
+              <option value="APOIO OFICIAL">APOIO OFICIAL</option>
+              <option value="PRODUÇÃO">PRODUÇÃO</option>
+              <option value="REALIZAÇÃO">REALIZAÇÃO</option>
+            </select>
+            <label class="botao-secundario" style="cursor:pointer; margin:0; font-size:0.95rem;">
+              <i class="fa-solid fa-image"></i> Upload Logo (PNG/JPG)
+              <input type="file" id="novoPatrocinadorArquivo" accept="image/*" class="oculto" onchange="painel.selecionarLogoNovoPatrocinador(event)">
+            </label>
+            <input type="url" id="novoPatrocinadorUrl" placeholder="Ou URL da logo (opcional)">
+            <button class="botao-principal" id="botaoAdicionarPatrocinador"><i class="fa-solid fa-plus"></i> Salvar no Banco</button>
+          </div>
+          <div class="linha-quando-aparece">
+            <span style="font-family:var(--fonte-bebas); color:var(--ouro-campeao); font-size:0.95rem;"><i class="fa-solid fa-clock"></i> ONDE E QUANDO APARECE:</span>
+            <label class="opcao-quando"><input type="checkbox" id="marcarEntreBatalhas" checked> Entre Batalhas (Passagem / Fim de Tempo)</label>
+            <label class="opcao-quando"><input type="checkbox" id="marcarRodape" checked> Rodapé (Rola embaixo)</label>
+            <label class="opcao-quando"><input type="checkbox" id="marcarFifa" checked> Vinheta FIFA</label>
+            <label class="opcao-quando"><input type="checkbox" id="marcarTelaCheia" checked> Tela Cheia</label>
+            <label class="opcao-quando"><input type="checkbox" id="marcarPiso3D"> Piso 3D da Arena</label>
+            <select id="novoPatrocinadorFase" style="background:#000; color:#fff; border:1px solid #555; border-radius:4px; padding:3px 8px; margin-left:auto;">
+              <option value="todas">Todas as Fases</option>
+              <option value="semis_final">Semifinais e Final</option>
+              <option value="final">Exclusivo Grande Final</option>
+            </select>
+          </div>
+          <div id="previaLogoPatrocinador" class="oculto" style="margin-top:8px; display:flex; align-items:center; gap:10px;">
+            <span style="font-size:0.8rem;">Pré-visualização:</span>
+            <img id="imgPreviaLogoPatrocinador" src="" alt="Prévia Logo" style="height:38px; object-fit:contain;">
+          </div>
+        </div>
+
+        <!-- Lista de Patrocinadores Salvos no Banco -->
+        <div class="titulo-bloco-modal"><i class="fa-solid fa-list-check"></i> PATROCINADORES SALVOS NO BANCO</div>
+        <div class="grade-lista-patrocinadores" id="listaPatrocinadoresAdmin"></div>
+      </div>
+
+      <div class="rodape-modal">
+        <span></span>
+        <button class="botao-principal" id="botaoSalvarConfigPatrocinio"><i class="fa-solid fa-check"></i> Salvar Configurações no Banco</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL: FICHA TÉCNICA COMPLETA DO COMPETIDOR                           -->
+  <!-- ===================================================================== -->
+  <div class="sobreposicao-modal oculto" id="modalFichaCompetidor">
+    <div class="cartao-modal cartao-modal-ficha">
+      <div class="cabecalho-modal">
+        <h3><i class="fa-solid fa-id-card"></i> FICHA OFICIAL DO COMPETIDOR</h3>
+        <button class="botao-fechar-modal" id="botaoFecharModalFicha"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="conteudo-ficha-competidor">
+        <div class="ficha-foto-grande" id="fichaAvatar"></div>
+        <div class="ficha-dados-direita">
+          <h2 class="ficha-nome" id="fichaNome">NOME</h2>
+          <div id="fichaCrew" style="font-family:var(--fonte-bebas); font-size:1.2rem; color:var(--ouro-campeao);">CREW</div>
+          <div id="fichaEstilo" style="font-family:var(--fonte-bebas); font-size:1.05rem; color:#ccc;">ESTILO</div>
+          <div style="background:rgba(0,0,0,0.45); border:1px solid rgba(255,255,255,0.2); border-radius:8px; padding:8px 12px;">
+            <span style="font-family:var(--fonte-bebas); color:var(--ouro-campeao); font-size:0.85rem; display:block;">HISTÓRICO & BIOGRAFIA</span>
+            <p id="fichaBiografia" style="font-size:0.86rem; line-height:1.4; color:#eee;"></p>
+          </div>
+          <div class="ficha-stats-linha">
+            <div class="ficha-caixa-stat">
+              <span class="ficha-stat-valor" id="fichaPontos">0</span>
+              <span class="ficha-stat-rotulo">PONTOS (VITÓRIAS)</span>
+            </div>
+            <div class="ficha-caixa-stat">
+              <span class="ficha-stat-valor" id="fichaDerrotas">0</span>
+              <span class="ficha-stat-rotulo">DERROTAS</span>
+            </div>
+            <div class="ficha-caixa-stat">
+              <span class="ficha-stat-valor" id="fichaLado">VERMELHO</span>
+              <span class="ficha-stat-rotulo">LADO DA CHAVE</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TARJA LOWER THIRD ESTILO FIFA -->
+  <div class="tarja-fifa-patrocinador oculto" id="tarjaFifaPatrocinador">
+    <div style="font-family:var(--fonte-bebas); font-size:0.78rem; color:var(--ouro-campeao); letter-spacing:2px;" id="tarjaCategoria">PATROCÍNIO OFICIAL</div>
+    <div class="linha-tarja-fifa">
+      <div class="logo-tarja-fifa" id="tarjaLogoContainer"></div>
+      <div>
+        <div style="font-family:var(--fonte-bebas); font-size:1.4rem; color:#fff;" id="tarjaMarcaNome">MARCA</div>
+        <div style="font-size:0.74rem; color:#ccc;" id="tarjaMarcaSlogan">APRESENTA ALL STREET ROCK</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- VINHETA EM TELA CHEIA DE PATROCÍNIO -->
+  <div class="vinheta-patrocinador-telacheia oculto" id="vinhetaTelaCheia">
+    <div class="cartao-vinheta-telacheia">
+      <div style="font-family:var(--fonte-bebas); font-size:1.1rem; color:var(--ouro-campeao); letter-spacing:3px;">ALL STREET ROCK • TRANSMISSÃO OFICIAL</div>
+      <div style="font-family:var(--fonte-bebas); font-size:1.35rem; color:#fff; margin-top:4px;" id="vinhetaCategoria">PATROCÍNIO MASTER</div>
+      <div class="vinheta-logo-grande" id="vinhetaLogoGrande"></div>
+      <h1 style="font-family:var(--fonte-teko); font-size:3.6rem; line-height:1;" id="vinhetaTitulo">MARCA</h1>
+      <p style="font-size:1rem; color:#ddd;" id="vinhetaSlogan">SLOGAN</p>
+      <div class="barra-tempo-vinheta"><div class="progresso-vinheta" id="barraProgressoVinheta"></div></div>
+      <button class="botao-secundario" id="botaoFecharVinheta"><i class="fa-solid fa-xmark"></i> Fechar Vinheta</button>
+    </div>
+  </div>
+
+  <!-- TELA DE PASSAGEM ENTRE BATALHAS (EXIBE PATROCINADORES ENTRE DISPUTAS / FIM DO TEMPO) -->
+  <div class="tela-passagem-batalhas oculto" id="telaPassagemEntreBatalhas">
+    <div class="caixa-passagem-batalhas">
+      <div class="etiqueta-passagem" id="etiquetaPassagemBatalha">PASSAGEM ENTRE BATALHAS • APOIO OFICIAL</div>
+      <h2 class="titulo-passagem" id="tituloPassagemBatalha">OBRIGADO AOS NOSSOS PATROCINADORES</h2>
+      <div class="grade-logos-passagem" id="gradeLogosPassagem"></div>
+      <div class="barra-tempo-vinheta"><div class="progresso-vinheta" id="progressoPassagemBatalha"></div></div>
+      <button class="botao-principal" id="botaoContinuarProximaBatalha"><i class="fa-solid fa-forward"></i> Continuar para o Chaveamento</button>
+    </div>
+  </div>
+
+  <!-- BIBLIOTECAS LOCAIS (OFFLINE) -->
+  <script src="assets/vendor/three.min.js"></script>
+  <script src="assets/vendor/gsap.min.js"></script>
+  <script src="assets/vendor/EffectComposer.js"></script>
+  <script src="assets/vendor/CopyShader.js"></script>
+  <script src="assets/vendor/LuminosityHighPassShader.js"></script>
+  <script src="assets/vendor/ShaderPass.js"></script>
+  <script src="assets/vendor/RenderPass.js"></script>
+  <script src="assets/vendor/UnrealBloomPass.js"></script>
+
+  <!-- MOTOR 3D & LÓGICA DO CHAVEAMENTO EM PORTUGUÊS -->
+  <script src="cenario3d.js"></script>
+  <script src="painel.js"></script>
+</body>
+</html>
