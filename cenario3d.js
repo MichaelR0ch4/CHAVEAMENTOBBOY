@@ -93,9 +93,9 @@ const Cenario3D = {
 
         this.passoBloom = new THREE.UnrealBloomPass(
           new THREE.Vector2(largura, altura),
-          1.35,
-          0.6,
-          0.2
+                                                    1.35,
+                                                    0.6,
+                                                    0.2
         );
         this.compositor.addPass(this.passoBloom);
       }
@@ -132,7 +132,7 @@ const Cenario3D = {
 
       const lampada = new THREE.Mesh(
         new THREE.SphereGeometry(0.75, 16, 16),
-        new THREE.MeshBasicMaterial({ color: coresHolofotes[idx] })
+                                     new THREE.MeshBasicMaterial({ color: coresHolofotes[idx] })
       );
       lampada.position.copy(pos);
       this.cena.add(lampada);
@@ -438,7 +438,7 @@ const Cenario3D = {
 
     const base = new THREE.Mesh(
       new THREE.CylinderGeometry(1.6, 2.0, 1.4, 32),
-      new THREE.MeshStandardMaterial({ color: 0x111111, metalness: 0.9, roughness: 0.2 })
+                                new THREE.MeshStandardMaterial({ color: 0x111111, metalness: 0.9, roughness: 0.2 })
     );
     grupo.add(base);
 

@@ -1,6 +1,6 @@
 /* ==========================================================================
-   ALL STREET ROCK | CSS DE RENDERIZAÇÃO DO CHAVEAMENTO (VERMELHO VS AZUL)
-   ========================================================================== */
+ *  ALL STREET ROCK | CSS DE RENDERIZAÇÃO DO CHAVEAMENTO (VERMELHO VS AZUL)
+ *  ========================================================================== */
 
 /* Canvas 3D WebGL de Fundo */
 .area-webgl-3d {
@@ -12,9 +12,9 @@
 }
 
 #tela3D {
-  width: 100%;
-  height: 100%;
-  display: block;
+width: 100%;
+height: 100%;
+display: block;
 }
 
 /* Container Principal do Telão (Dividido Vermelho à Esquerda | Azul à Direita) */
@@ -36,11 +36,11 @@
   background: linear-gradient(
     102deg,
     rgba(225, 29, 46, 0.48) 0%,
-    rgba(130, 10, 22, 0.56) 48.5%,
-    rgba(10, 10, 18, 0.85) 49.6%,
-    rgba(10, 10, 18, 0.85) 50.4%,
-    rgba(8, 42, 118, 0.56) 51.5%,
-    rgba(12, 78, 201, 0.48) 100%
+                              rgba(130, 10, 22, 0.56) 48.5%,
+                              rgba(10, 10, 18, 0.85) 49.6%,
+                              rgba(10, 10, 18, 0.85) 50.4%,
+                              rgba(8, 42, 118, 0.56) 51.5%,
+                              rgba(12, 78, 201, 0.48) 100%
   );
   box-shadow: inset 0 0 80px rgba(0, 0, 0, 0.65);
 }
@@ -65,8 +65,8 @@
 }
 
 /* ==========================================================================
-   CABEÇALHO PRINCIPAL (LOGO ALL STREET ROCK + FERRAMENTAS)
-   ========================================================================== */
+ *  CABEÇALHO PRINCIPAL (LOGO ALL STREET ROCK + FERRAMENTAS)
+ *  ========================================================================== */
 .cabecalho-principal {
   height: 10.5%;
   min-height: 54px;
@@ -201,8 +201,8 @@
 }
 
 /* ==========================================================================
-   PALCO DO CHAVEAMENTO (ESQUERDA VERMELHA | CENTRO | DIREITA AZUL)
-   ========================================================================== */
+ *  PALCO DO CHAVEAMENTO (ESQUERDA VERMELHA | CENTRO | DIREITA AZUL)
+ *  ========================================================================== */
 .palco-chaveamento {
   flex: 1;
   min-height: 0;
@@ -252,6 +252,8 @@
   stroke-dasharray: 18 82;
   animation: fluxo-energia 1.3s linear infinite;
   filter: drop-shadow(0 0 8px #ffffff) drop-shadow(0 0 16px #ff2e44);
+  will-change: stroke-dashoffset;
+  transform: translateZ(0);
 }
 
 .linha-base-azul {
@@ -279,6 +281,8 @@
   stroke-dasharray: 18 82;
   animation: fluxo-energia 1.3s linear infinite;
   filter: drop-shadow(0 0 8px #ffffff) drop-shadow(0 0 16px #00d4ff);
+  will-change: stroke-dashoffset;
+  transform: translateZ(0);
 }
 
 @keyframes fluxo-energia {
@@ -584,8 +588,8 @@
 }
 
 /* ==========================================================================
-   ARENA CENTRAL (GRANDE FINAL VERMELHO VS AZUL & SEMIFINAIS)
-   ========================================================================== */
+ *  ARENA CENTRAL (GRANDE FINAL VERMELHO VS AZUL & SEMIFINAIS)
+ *  ========================================================================== */
 .arena-centro {
   display: flex;
   flex-direction: column;
@@ -858,6 +862,10 @@
   box-shadow: 0 0 12px rgba(255, 255, 255, 0.8);
   position: relative;
   flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow: visible;
 }
 
 .pulso-ponte {
@@ -878,9 +886,24 @@
   100% { left: 0%; }
 }
 
+.bf-semis {
+  display: block;
+  width: clamp(48px, 6.5cqw, 88px);
+  height: auto;
+  mix-blend-mode: screen;
+  image-rendering: pixelated;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.7));
+  position: absolute;
+  bottom: 6px;        /* fica acima da linha, quase no topo dos blocos laterais */
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+}
+
 /* ==========================================================================
-   ANIMAÇÕES DE ELIMINAÇÃO & VENCEDOR VIAJANDO PELA LINHA
-   ========================================================================== */
+ *  ANIMAÇÕES DE ELIMINAÇÃO & VENCEDOR VIAJANDO PELA LINHA
+ *  ========================================================================== */
 .clone-vencedor-viajante {
   position: fixed;
   z-index: 9999;
@@ -972,8 +995,8 @@
 }
 
 /* ==========================================================================
-   TELA DE DUELO 1X1 (CANTO VERMELHO VS CANTO AZUL + CHOQUE DE FOTOS)
-   ========================================================================== */
+ *  TELA DE DUELO 1X1 (CORES POR FASE + CHOQUE DE FOTOS)
+ *  ========================================================================== */
 .tela-duelo-sobreposicao {
   position: fixed;
   inset: 0;
@@ -1266,6 +1289,11 @@
   gap: 5px;
 }
 
+.botao-mudar-foto-duelo:hover {
+  background: #ffffff;
+  color: #000000;
+}
+
 .painel-status-lutador {
   position: relative;
   z-index: 25;
@@ -1515,8 +1543,8 @@
 }
 
 /* ==========================================================================
-   RODAPÉ LED DE PATROCINADORES & VINHETAS FIFA
-   ========================================================================== */
+ *  RODAPÉ LED DE PATROCINADORES & VINHETAS FIFA
+ *  ========================================================================== */
 .rodape-patrocinadores {
   height: 7.5%;
   min-height: 50px;
@@ -1574,9 +1602,13 @@
 }
 
 .pilula-patrocinador img {
-  height: 28px;
-  max-width: 90px;
+  height: auto;
+  max-height: 32px;
+  max-width: 100px;
+  width: auto;
   object-fit: contain;
+  object-position: center;
+  mix-blend-mode: screen;
 }
 
 .pilula-cat {
@@ -1705,8 +1737,8 @@
 }
 
 /* ==========================================================================
-   SELETOR DE MODELO DE CHAVEAMENTO (16, 8 OU 4 COMPETIDORES)
-   ========================================================================== */
+ *  SELETOR DE MODELO DE CHAVEAMENTO (16, 8 OU 4 COMPETIDORES)
+ *  ========================================================================== */
 .seletor-modelo-topo {
   background: rgba(0, 0, 0, 0.65);
   border: 1px solid rgba(255, 255, 255, 0.35);
@@ -1744,8 +1776,8 @@
 }
 
 /* ==========================================================================
-   BOTÃO & MODO "VER FOTOS DE PERTO" NO DUELO 1X1
-   ========================================================================== */
+ *  BOTÃO & MODO "VER FOTOS DE PERTO" NO DUELO 1X1
+ *  ========================================================================== */
 .botao-ver-perto {
   background: linear-gradient(135deg, #00d4ff 0%, #0c4ec9 100%);
   border: 1.5px solid #ffffff;
@@ -1794,8 +1826,8 @@
 }
 
 /* ==========================================================================
-   TELA DE PASSAGEM ENTRE BATALHAS (PATROCINADORES ENTRE DISPUTAS)
-   ========================================================================== */
+ *  TELA DE PASSAGEM ENTRE BATALHAS (PATROCINADORES ENTRE DISPUTAS)
+ *  ========================================================================== */
 .tela-passagem-batalhas {
   position: fixed;
   inset: 0;
@@ -1865,6 +1897,26 @@
   color: #ffffff;
 }
 
+.patrocinador-passagem-cat {
+  font-family: var(--fonte-bebas);
+  font-size: 0.78rem;
+  letter-spacing: 1.5px;
+  color: var(--ouro-campeao) !important;
+}
+
+.patrocinador-passagem-nome {
+  font-family: var(--fonte-bebas);
+  font-size: 1.35rem;
+  color: #ffffff;
+  letter-spacing: 1px;
+}
+
+.patrocinador-passagem-slogan {
+  font-family: var(--fonte-corpo) !important;
+  font-size: 0.72rem !important;
+  color: rgba(255, 255, 255, 0.75) !important;
+}
+
 /* Garantir funcionamento perfeito em Tela Cheia */
 :fullscreen,
 ::backdrop {
@@ -1895,22 +1947,315 @@
   to { transform: scale(1.03); box-shadow: 0 0 18px rgba(255, 46, 68, 0.75); }
 }
 
-.patrocinador-passagem-cat {
+/* ==========================================================================
+ *  TEMAS DA TELA DE DUELO POR FASE (VERMELHO VS VERMELHO / AZUL VS AZUL / FINAL)
+ *  ========================================================================== */
+.tela-duelo-sobreposicao.duelo-vermelho {
+  background: linear-gradient(102deg, rgba(190, 14, 30, 0.86) 0%, rgba(24, 5, 10, 0.90) 49%, rgba(24, 5, 10, 0.90) 51%, rgba(165, 12, 26, 0.86) 100%);
+}
+
+.tela-duelo-sobreposicao.duelo-azul {
+  background: linear-gradient(102deg, rgba(10, 56, 165, 0.86) 0%, rgba(6, 12, 30, 0.90) 49%, rgba(6, 12, 30, 0.90) 51%, rgba(10, 68, 185, 0.86) 100%);
+}
+
+.tela-duelo-sobreposicao.duelo-final {
+  background: linear-gradient(102deg, rgba(175, 14, 30, 0.84) 0%, rgba(10, 10, 18, 0.90) 49%, rgba(10, 10, 18, 0.90) 51%, rgba(10, 58, 165, 0.84) 100%);
+}
+
+.duelo-vermelho .letra-v,
+.duelo-vermelho .letra-s {
+  color: var(--vermelho-neon);
+  text-shadow: 4px 4px 0 #000000, 0 0 35px var(--vermelho-brilho);
+}
+
+.duelo-azul .letra-v,
+.duelo-azul .letra-s {
+  color: var(--azul-ciano);
+  text-shadow: 4px 4px 0 #000000, 0 0 35px var(--azul-brilho);
+}
+
+.cartao-edicao-competidor.vaga-fora-modelo {
+  opacity: 0.52;
+  border-style: dashed;
+}
+
+.selo-fora-modelo {
+  font-size: 0.65rem;
+  color: #ffd700;
+  font-weight: 700;
+}
+
+/* ==========================================================================
+ *  JANELA ROTATIVA CENTRAL DE PATROCINADORES (ENTRE A FINAL E AS SEMIFINAIS)
+ *  ========================================================================== */
+.janela-rotativa-patrocinadores {
+  width: clamp(220px, 68%, 520px);
+  align-self: center;
+  margin: clamp(3px, 0.6cqh, 8px) 0;
+  background: rgba(8, 10, 20, 0.78);
+  backdrop-filter: blur(12px);
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  border-radius: 12px;
+  padding: clamp(5px, 0.8cqh, 10px) clamp(8px, 1.1cqw, 14px);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(3px, 0.5cqh, 6px);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.65);
+  position: relative;
+  z-index: 4;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.topo-janela-patrocinador {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.badge-janela-patrocinador {
   font-family: var(--fonte-bebas);
-  font-size: 0.78rem;
+  font-size: clamp(0.62rem, 0.95cqw, 0.85rem);
   letter-spacing: 1.5px;
-  color: var(--ouro-campeao) !important;
+  color: var(--ouro-campeao);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.patrocinador-passagem-nome {
-  font-family: var(--fonte-bebas);
-  font-size: 1.35rem;
+.controles-janela-patrocinador {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.btn-janela-pat {
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.25);
   color: #ffffff;
-  letter-spacing: 1px;
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  font-size: 0.65rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.patrocinador-passagem-slogan {
-  font-family: var(--fonte-corpo) !important;
-  font-size: 0.72rem !important;
-  color: rgba(255, 255, 255, 0.75) !important;
+.btn-janela-pat:hover {
+  background: #ffffff;
+  color: #000000;
+}
+
+.modo-telao-limpo .controles-janela-patrocinador {
+  display: none !important;
+}
+
+.corpo-janela-patrocinador {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(8px, 1cqw, 14px);
+  cursor: pointer;
+  min-height: clamp(40px, 8cqh, 82px);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.corpo-janela-patrocinador.trocando {
+  opacity: 0;
+  transform: scale(0.96);
+}
+
+.logo-janela-patrocinador {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.logo-janela-patrocinador img {
+  height: auto;
+  max-height: clamp(44px, 8.5cqh, 88px);
+  max-width: clamp(110px, 16cqw, 200px);
+  width: auto;
+  object-fit: contain;
+  object-position: center;
+  border-radius: 6px;
+  padding: 4px;
+  mix-blend-mode: screen;
+  filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.22));
+}
+
+.texto-janela-patrocinador {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  text-align: left;
+}
+
+.nome-janela-patrocinador {
+  font-family: var(--fonte-bebas);
+  font-size: clamp(0.85rem, 1.45cqw, 1.3rem);
+  color: #ffffff;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.slogan-janela-patrocinador {
+  font-size: clamp(0.55rem, 0.85cqw, 0.74rem);
+  color: rgba(255, 255, 255, 0.78);
+  line-height: 1.15;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.rodape-janela-patrocinador {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pontos-janela-patrocinador {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+}
+
+.ponto-janela {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.28);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.ponto-janela.ativo {
+  width: 18px;
+  border-radius: 4px;
+  background: var(--ouro-campeao);
+}
+
+.barra-tempo-janela {
+  width: 100%;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.progresso-janela {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--vermelho-neon), var(--ouro-campeao), var(--azul-ciano));
+}
+
+/* ==========================================================================
+ *  APRESENTAÇÃO INSTANTÂNEA DO COMPETIDOR (MOSTRAR FOTO NA HORA)
+ *  ========================================================================== */
+.tela-apresentacao-competidor {
+  position: fixed;
+  inset: 0;
+  z-index: 9700;
+  background: rgba(4, 6, 14, 0.92);
+  backdrop-filter: blur(20px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.cartao-apresentacao-competidor {
+  width: 92vw;
+  max-width: 560px;
+  border-radius: 18px;
+  padding: 1.8rem;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  border: 2.5px solid #ffffff;
+  background: linear-gradient(155deg, rgba(16, 18, 30, 0.96), rgba(8, 10, 18, 0.98));
+  animation: entrada-apresentacao 0.35s cubic-bezier(0.2, 0.9, 0.2, 1);
+}
+
+.cartao-apresentacao-competidor.lado-vermelho {
+  border-color: var(--vermelho-neon);
+  box-shadow: 0 0 60px rgba(255, 46, 68, 0.55);
+}
+
+.cartao-apresentacao-competidor.lado-azul {
+  border-color: var(--azul-ciano);
+  box-shadow: 0 0 60px rgba(0, 212, 255, 0.55);
+}
+
+@keyframes entrada-apresentacao {
+  from { transform: scale(0.84); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+.apresentacao-etiqueta {
+  font-family: var(--fonte-bebas);
+  font-size: 1.1rem;
+  letter-spacing: 2.5px;
+  color: var(--ouro-campeao);
+}
+
+.apresentacao-foto-box {
+  width: clamp(190px, 34vh, 290px);
+  height: clamp(220px, 38vh, 330px);
+  border-radius: 16px;
+  overflow: hidden;
+  border: 3px solid rgba(255, 255, 255, 0.85);
+  background: #070810;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.8);
+}
+
+.apresentacao-foto-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.apresentacao-nome {
+  font-family: var(--fonte-teko);
+  font-size: clamp(2.4rem, 5vh, 3.6rem);
+  line-height: 0.95;
+  text-transform: uppercase;
+  color: #ffffff;
+}
+
+.apresentacao-tags {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.apresentacao-bio {
+  font-size: 0.92rem;
+  color: rgba(255, 255, 255, 0.86);
+  line-height: 1.4;
+  max-width: 460px;
+}
+
+.botao-destaque-foto {
+  background: rgba(255, 215, 0, 0.16);
+  border-color: rgba(255, 215, 0, 0.65);
+  color: #ffd700;
+}
+
+.botao-destaque-foto:hover {
+  background: #ffd700;
+  color: #000000;
 }

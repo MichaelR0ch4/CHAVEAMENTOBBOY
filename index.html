@@ -95,7 +95,7 @@
         </div>
       </section>
 
-      <!-- ARENA CENTRAL: GRANDE FINAL (VERMELHO VS AZUL) & SEMIFINAIS -->
+      <!-- ARENA CENTRAL: GRANDE FINAL, JANELA ROTATIVA DE PATROCINADORES & SEMIFINAIS -->
       <section class="arena-centro">
 
         <!-- TOPO: GRANDE FINAL -->
@@ -146,6 +146,29 @@
           </div>
         </div>
 
+        <!-- CENTRO: JANELA ROTATIVA DE TODOS OS PATROCINADORES -->
+        <div class="janela-rotativa-patrocinadores" id="janelaRotativaPatrocinadores">
+          <div class="topo-janela-patrocinador">
+            <span class="badge-janela-patrocinador" id="rotativoPatrocinadorCategoria">PATROCINADOR OFICIAL</span>
+            <div class="controles-janela-patrocinador">
+              <button type="button" class="btn-janela-pat" id="btnRotativoAnterior" title="Patrocinador anterior"><i class="fa-solid fa-chevron-left"></i></button>
+              <button type="button" class="btn-janela-pat" id="btnRotativoPausar" title="Pausar/Retomar rotação"><i class="fa-solid fa-pause"></i></button>
+              <button type="button" class="btn-janela-pat" id="btnRotativoProximo" title="Próximo patrocinador"><i class="fa-solid fa-chevron-right"></i></button>
+            </div>
+          </div>
+          <div class="corpo-janela-patrocinador" id="corpoJanelaPatrocinador">
+            <div class="logo-janela-patrocinador" id="rotativoPatrocinadorLogo"></div>
+            <div class="texto-janela-patrocinador">
+              <strong class="nome-janela-patrocinador" id="rotativoPatrocinadorNome">ALL STREET ROCK</strong>
+              <span class="slogan-janela-patrocinador" id="rotativoPatrocinadorSlogan">Apoio Oficial</span>
+            </div>
+          </div>
+          <div class="rodape-janela-patrocinador">
+            <div class="pontos-janela-patrocinador" id="rotativoPatrocinadorPontos"></div>
+            <div class="barra-tempo-janela"><div class="progresso-janela" id="rotativoPatrocinadorProgresso"></div></div>
+          </div>
+        </div>
+
         <!-- BASE CENTRAL: SEMIFINAIS (VERMELHA À ESQUERDA | AZUL À DIREITA) -->
         <div class="area-semifinais">
           <div class="caixa-semifinal ala-vermelha" id="caixaSemiVermelho">
@@ -155,6 +178,7 @@
 
           <div class="ponte-energia-semis">
             <div class="pulso-ponte"></div>
+            <img src="assets/boyfriend.gif" alt="" class="bf-semis" aria-hidden="true">
           </div>
 
           <div class="caixa-semifinal ala-azul" id="caixaSemiAzul">
@@ -188,7 +212,7 @@
   </div>
 
   <!-- ===================================================================== -->
-  <!-- TELA DE DUELO 1X1 (VERMELHO VS AZUL + FOTOS SE BATENDO + TEMPO)       -->
+  <!-- TELA DE DUELO 1X1 (CORES POR FASE + FOTOS SE BATENDO + TEMPO)         -->
   <!-- ===================================================================== -->
   <div class="tela-duelo-sobreposicao oculto" id="telaDuelo">
     <canvas id="canvasLinhasVelocidade" class="canvas-linhas-velocidade"></canvas>
@@ -238,15 +262,19 @@
     </div>
 
     <div class="palco-duelo" id="palcoDuelo">
-      <!-- LUTADOR 1 (CANTO VERMELHO) -->
+      <!-- LUTADOR 1 -->
       <div class="lado-lutador-duelo canto-vermelho" id="ladoLutador1">
-        <div class="aura-energia-duelo aura-vermelha"></div>
+        <div class="aura-energia-duelo aura-vermelha" id="auraHeroi1"></div>
         <div class="moldura-foto-duelo" id="molduraFoto1">
+          <label class="botao-mudar-foto-duelo" title="Enviar foto e salvar no banco">
+            <i class="fa-solid fa-camera"></i> Foto
+            <input type="file" accept="image/*" class="oculto" onchange="painel.uploadFotoNoDuelo(event, 0)">
+          </label>
           <img id="fotoHeroi1" class="foto-heroi-duelo" src="" alt="Competidor 1">
         </div>
 
         <div class="painel-status-lutador">
-          <div class="etiqueta-canto-duelo"><i class="fa-solid fa-bolt"></i> CANTO VERMELHO</div>
+          <div class="etiqueta-canto-duelo" id="etiquetaCanto1"><i class="fa-solid fa-bolt"></i> CANTO VERMELHO</div>
           <h2 class="nome-lutador-duelo" id="nomeHeroi1">COMPETIDOR 1</h2>
           <div class="tags-lutador-duelo">
             <span class="tag-meta tag-crew" id="crewHeroi1">CREW</span>
@@ -256,7 +284,7 @@
             <p class="texto-resumo-bio" id="bioHeroi1">Descrição do competidor...</p>
             <button class="botao-ver-ficha" onclick="painel.abrirFichaDoDuelo(0)"><i class="fa-solid fa-circle-info"></i> Ficha Completa</button>
           </div>
-          <button class="botao-declarar-vencedor botao-vence-vermelho" onclick="painel.declararVencedorDuelo(0)">
+          <button class="botao-declarar-vencedor botao-vence-vermelho" id="botaoVence1" onclick="painel.declararVencedorDuelo(0)">
             <i class="fa-solid fa-trophy"></i> DECLARAR VENCEDOR
           </button>
         </div>
@@ -271,15 +299,19 @@
         <div class="onda-choque-vs" id="ondaChoqueVs"></div>
       </div>
 
-      <!-- LUTADOR 2 (CANTO AZUL) -->
+      <!-- LUTADOR 2 -->
       <div class="lado-lutador-duelo canto-azul" id="ladoLutador2">
-        <div class="aura-energia-duelo aura-azul"></div>
+        <div class="aura-energia-duelo aura-azul" id="auraHeroi2"></div>
         <div class="moldura-foto-duelo" id="molduraFoto2">
+          <label class="botao-mudar-foto-duelo" title="Enviar foto e salvar no banco">
+            <i class="fa-solid fa-camera"></i> Foto
+            <input type="file" accept="image/*" class="oculto" onchange="painel.uploadFotoNoDuelo(event, 1)">
+          </label>
           <img id="fotoHeroi2" class="foto-heroi-duelo" src="" alt="Competidor 2">
         </div>
 
         <div class="painel-status-lutador">
-          <div class="etiqueta-canto-duelo"><i class="fa-solid fa-bolt"></i> CANTO AZUL</div>
+          <div class="etiqueta-canto-duelo" id="etiquetaCanto2"><i class="fa-solid fa-bolt"></i> CANTO AZUL</div>
           <h2 class="nome-lutador-duelo" id="nomeHeroi2">COMPETIDOR 2</h2>
           <div class="tags-lutador-duelo">
             <span class="tag-meta tag-crew" id="crewHeroi2">CREW</span>
@@ -289,7 +321,7 @@
             <p class="texto-resumo-bio" id="bioHeroi2">Descrição do competidor...</p>
             <button class="botao-ver-ficha" onclick="painel.abrirFichaDoDuelo(1)"><i class="fa-solid fa-circle-info"></i> Ficha Completa</button>
           </div>
-          <button class="botao-declarar-vencedor botao-vence-azul" onclick="painel.declararVencedorDuelo(1)">
+          <button class="botao-declarar-vencedor botao-vence-azul" id="botaoVence2" onclick="painel.declararVencedorDuelo(1)">
             <i class="fa-solid fa-trophy"></i> DECLARAR VENCEDOR
           </button>
         </div>
@@ -349,6 +381,9 @@
 
       <div class="rodape-modal">
         <span style="font-size: 0.82rem; color: #bbb;"><i class="fa-solid fa-database"></i> Banco ativo: <code>banco/torneio.db</code> • Uploads salvos em <code>uploads/</code></span>
+        <label class="opcao-quando" style="font-size:0.84rem; color:#ffd700;">
+          <input type="checkbox" id="marcarMostrarAoEnviarFoto" checked> Mostrar foto no telão na hora ao enviar
+        </label>
         <button class="botao-principal" id="botaoSalvarCompetidores"><i class="fa-solid fa-check"></i> Salvar Tudo no Banco e Atualizar Telão</button>
       </div>
     </div>
@@ -368,7 +403,6 @@
       </div>
 
       <div class="corpo-modal">
-        <!-- Configurações de Exibição FIFA -->
         <div class="caixa-config-patrocinio">
           <div class="titulo-bloco-modal"><i class="fa-solid fa-sliders"></i> AUTOMAÇÃO DE EXIBIÇÃO NO TELÃO</div>
           <div class="grade-config-patrocinio">
@@ -400,7 +434,6 @@
           </div>
         </div>
 
-        <!-- Cadastro de Novo Patrocinador -->
         <div class="caixa-config-patrocinio">
           <div class="titulo-bloco-modal"><i class="fa-solid fa-plus-circle"></i> CADASTRAR NOVO PATROCINADOR</div>
           <div class="grade-novo-patrocinador">
@@ -439,7 +472,6 @@
           </div>
         </div>
 
-        <!-- Lista de Patrocinadores Salvos no Banco -->
         <div class="titulo-bloco-modal"><i class="fa-solid fa-list-check"></i> PATROCINADORES SALVOS NO BANCO</div>
         <div class="grade-lista-patrocinadores" id="listaPatrocinadoresAdmin"></div>
       </div>
@@ -484,6 +516,15 @@
               <span class="ficha-stat-rotulo">LADO DA CHAVE</span>
             </div>
           </div>
+          <div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">
+            <label class="botao-secundario" style="cursor:pointer; font-size:0.95rem; padding:6px 12px;">
+              <i class="fa-solid fa-camera"></i> Enviar Nova Foto
+              <input type="file" accept="image/*" class="oculto" onchange="painel.uploadFotoDaFicha(event)">
+            </label>
+            <button type="button" class="botao-brilho" id="botaoMostrarFichaNoTelao" style="font-size:0.95rem; padding:6px 12px;">
+              <i class="fa-solid fa-tv"></i> Mostrar no Telão Agora
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -514,7 +555,7 @@
     </div>
   </div>
 
-  <!-- TELA DE PASSAGEM ENTRE BATALHAS (EXIBE PATROCINADORES ENTRE DISPUTAS / FIM DO TEMPO) -->
+  <!-- TELA DE PASSAGEM ENTRE BATALHAS -->
   <div class="tela-passagem-batalhas oculto" id="telaPassagemEntreBatalhas">
     <div class="caixa-passagem-batalhas">
       <div class="etiqueta-passagem" id="etiquetaPassagemBatalha">PASSAGEM ENTRE BATALHAS • APOIO OFICIAL</div>
@@ -522,6 +563,23 @@
       <div class="grade-logos-passagem" id="gradeLogosPassagem"></div>
       <div class="barra-tempo-vinheta"><div class="progresso-vinheta" id="progressoPassagemBatalha"></div></div>
       <button class="botao-principal" id="botaoContinuarProximaBatalha"><i class="fa-solid fa-forward"></i> Continuar para o Chaveamento</button>
+    </div>
+  </div>
+
+  <!-- TELA INSTANTÂNEA DE APRESENTAÇÃO DO COMPETIDOR (MOSTRAR FOTO NA HORA) -->
+  <div class="tela-apresentacao-competidor oculto" id="telaApresentacaoCompetidor">
+    <div class="cartao-apresentacao-competidor" id="cartaoApresentacaoCompetidor">
+      <div class="apresentacao-etiqueta" id="apresentacaoEtiqueta">LADO VERMELHO • COMPETIDOR</div>
+      <div class="apresentacao-foto-box" id="apresentacaoFotoBox"></div>
+      <h1 class="apresentacao-nome" id="apresentacaoNome">COMPETIDOR</h1>
+      <div class="apresentacao-tags">
+        <span class="tag-meta tag-crew" id="apresentacaoCrew">CREW</span>
+        <span class="tag-meta" id="apresentacaoEstilo">ESTILO</span>
+      </div>
+      <p class="apresentacao-bio" id="apresentacaoBio"></p>
+      <button type="button" class="botao-secundario" id="botaoFecharApresentacao" style="margin-top:14px;">
+        <i class="fa-solid fa-xmark"></i> Fechar (ESC)
+      </button>
     </div>
   </div>
 
