@@ -2,22 +2,8 @@
  * =============================================================================
  * ALL STREET ROCK | PAINEL DE CHAVEAMENTO EM PORTUGUÊS COM BANCO DE DADOS
  * =============================================================================
- * Todo o código está estruturado em Português com classes e variáveis óbvias:
- * - Competidor (nome, crew, estilo, biografia, fotoperfil, pontos, venceu(), perdeu())
- * - Confronto (fase, lado, competidor1_id, competidor2_id, vencedor_id)
- * - Patrocinador (logo, categoria, slogan, regras de exibição tipo FIFA)
- * - Tempo (cronômetro configurável do duelo)
- * - BancoDadosAPI (CRUD completo ligado ao SQLite em banco/torneio.db + uploads)
- * - ChaveamentoPainel (lógica do chaveamento Vermelho vs Azul, animações e telas)
  */
 
-// =============================================================================
-// 1. CLASSES PRINCIPAIS DO DOMÍNIO (100% EM PORTUGUÊS)
-// =============================================================================
-
-/**
- * Representa cada dançarino/competidor carregado do banco de dados SQLite.
- */
 class Competidor {
   constructor(dados) {
     this.id = dados.id;
@@ -29,38 +15,30 @@ class Competidor {
     this.fotoperfil = dados.fotoperfil || "";
     this.pontos = Number(dados.pontos || 0);
     this.derrotas = Number(dados.derrotas || 0);
-    this.lado = dados.lado || "vermelho"; // 'vermelho' (esquerda) ou 'azul' (direita)
+    this.lado = dados.lado || "vermelho";
   }
 
-  /** Método chamado quando o competidor vence um confronto */
   venceu() {
     this.pontos += 1;
   }
 
-  /** Método chamado quando o competidor perde e é eliminado */
   perdeu() {
     this.derrotas += 1;
   }
 }
 
-/**
- * Representa um confronto entre dois competidores (Oitavas, Quartas, Semifinais ou Final).
- */
 class Confronto {
   constructor(dados) {
     this.id = dados.id;
-    this.fase = dados.fase; // 'oitavas' | 'quartas' | 'semifinais' | 'final'
+    this.fase = dados.fase;
     this.indice = Number(dados.indice);
-    this.lado = dados.lado; // 'vermelho' | 'azul' | 'final'
+    this.lado = dados.lado;
     this.competidor1_id = dados.competidor1_id ?? null;
     this.competidor2_id = dados.competidor2_id ?? null;
     this.vencedor_id = dados.vencedor_id ?? null;
   }
 }
 
-/**
- * Representa uma marca patrocinadora com upload de logo e regras de quando aparece.
- */
 class Patrocinador {
   constructor(dados) {
     this.id = dados.id;
@@ -77,19 +55,22 @@ class Patrocinador {
     this.regra_fase = dados.regra_fase || "todas";
   }
 
-  /** Gera logo SVG automática caso o usuário ainda não tenha enviado imagem */
   obterLogoSegura() {
     if (this.logo) return this.logo;
+    const nomeSeguro = String(this.nome)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 80" width="240" height="80">
-      <rect width="240" height="80" rx="10" fill="#090b14" stroke="#ffffff" stroke-width="2"/>
-      <text x="120" y="48" font-family="Impact, sans-serif" font-size="22" fill="#ffffff" text-anchor="middle">${this.nome}</text>
+    <rect width="240" height="80" rx="10" fill="#090b14" stroke="#ffffff" stroke-width="2"/>
+    <text x="120" y="48" font-family="Impact, sans-serif" font-size="22" fill="#ffffff" text-anchor="middle">${nomeSeguro}</text>
     </svg>`;
     return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   }
 }
 
 // =============================================================================
-// 2. SISTEMA DE ÁUDIO (SONS ANIMADOS .WAV ESTILO LOL/CONTROLE + FALLBACK WEB AUDIO)
+// SISTEMA DE ÁUDIO (.WAV COM CACHE + FALLBACK WEB AUDIO)
 // =============================================================================
 
 const SintetizadorSom = {
@@ -106,26 +87,36 @@ const SintetizadorSom = {
   },
   cacheAudio: {},
 
+  preCarregar() {
+    Object.entries(this.arquivosAudio).forEach(([chave, caminho]) => {
+      try {
+        const audio = new Audio(caminho);
+        audio.preload = "auto";
+        this.cacheAudio[chave] = audio;
+      } catch (e) {}
+    });
+  },
+
   iniciarAudio() {
     if (!this.contextoAudio) {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (AudioCtx) this.contextoAudio = new AudioCtx();
     }
-    if (this.contextoAudio && this.contextoAudio.state === 'suspended') {
+    if (this.contextoAudio && this.contextoAudio.state === "suspended") {
       this.contextoAudio.resume();
     }
   },
 
-  /** Reproduz um arquivo .wav da pasta assets/sons com resposta instantânea */
   tocarArquivo(chave, volume = 0.85, callbackFallback = null) {
     if (!this.somAtivo) return;
     try {
+      const base = this.cacheAudio[chave];
       const caminho = this.arquivosAudio[chave];
-      if (!caminho) {
+      if (!base && !caminho) {
         if (callbackFallback) callbackFallback();
         return;
       }
-      const som = new Audio(caminho);
+      const som = base ? base.cloneNode(true) : new Audio(caminho);
       som.volume = volume;
       som.play().catch(() => {
         if (callbackFallback) callbackFallback();
@@ -158,20 +149,20 @@ const SintetizadorSom = {
     } catch (e) {}
   },
 
-  tocarCliqueControle() { this.tocarArquivo("clique", 0.65, () => this.tocarNota('sine', 1200, 750, 0.1, 0.25)); },
-  tocarWhoosh() { this.tocarNota('sawtooth', 180, 35, 0.45, 0.25); },
-  tocarImpacto() { this.tocarNota('sine', 150, 28, 0.65, 0.75); },
-  tocarChoque() { this.tocarArquivo("choque", 0.9, () => this.tocarNota('triangle', 220, 26, 0.55, 0.8)); },
-  tocarPulsoLinha() { this.tocarArquivo("avancar", 0.85, () => this.tocarNota('sawtooth', 340, 1100, 0.35, 0.22)); },
-  tocarEliminacao() { this.tocarArquivo("eliminado", 0.85, () => this.tocarNota('sawtooth', 260, 42, 0.55, 0.35)); },
-  tocarBip(freq = 920) { this.tocarNota('sine', freq, freq, 0.14, 0.22); },
-  tocarBuzina() { this.tocarArquivo("fimTempo", 0.9, () => this.tocarNota('square', 175, 175, 0.85, 0.4)); },
-  tocarFanfarra() { this.tocarArquivo("vitoria", 0.9, () => this.tocarNota('sawtooth', 523.25, 523.25, 0.9, 0.25)); },
-  tocarVinhetaFifa() { this.tocarArquivo("passagem", 0.85, () => this.tocarNota('triangle', 523.25, 783.99, 0.8, 0.2)); }
+  tocarCliqueControle() { this.tocarArquivo("clique", 0.65, () => this.tocarNota("sine", 1200, 750, 0.1, 0.25)); },
+  tocarWhoosh() { this.tocarNota("sawtooth", 180, 35, 0.45, 0.25); },
+  tocarImpacto() { this.tocarNota("sine", 150, 28, 0.65, 0.75); },
+  tocarChoque() { this.tocarArquivo("choque", 0.9, () => this.tocarNota("triangle", 220, 26, 0.55, 0.8)); },
+  tocarPulsoLinha() { this.tocarArquivo("avancar", 0.85, () => this.tocarNota("sawtooth", 340, 1100, 0.35, 0.22)); },
+  tocarEliminacao() { this.tocarArquivo("eliminado", 0.85, () => this.tocarNota("sawtooth", 260, 42, 0.55, 0.35)); },
+  tocarBip(freq = 920) { this.tocarNota("sine", freq, freq, 0.14, 0.22); },
+  tocarBuzina() { this.tocarArquivo("fimTempo", 0.9, () => this.tocarNota("square", 175, 175, 0.85, 0.4)); },
+  tocarFanfarra() { this.tocarArquivo("vitoria", 0.9, () => this.tocarNota("sawtooth", 523.25, 523.25, 0.9, 0.25)); },
+  tocarVinhetaFifa() { this.tocarArquivo("passagem", 0.85, () => this.tocarNota("triangle", 523.25, 783.99, 0.8, 0.2)); }
 };
 
 // =============================================================================
-// 3. CAMADA DE COMUNICAÇÃO CRUD COM O BANCO DE DADOS SQLITE
+// CAMADA CRUD COM BANCO SQLITE
 // =============================================================================
 
 const BancoDadosAPI = {
@@ -192,6 +183,16 @@ const BancoDadosAPI = {
 
   carregarEstado() {
     return this.requisitar("/api/estado", "GET");
+  },
+
+  obterVersao() {
+    return this.requisitar("/api/versao", "GET");
+  },
+
+  destacarCompetidorNoTelao(competidorId) {
+    return this.requisitar("/api/destaque-competidor", "POST", {
+      competidor_id: competidorId
+    });
   },
 
   alterarModeloChaveamento(modelo) {
@@ -262,7 +263,7 @@ const BancoDadosAPI = {
 };
 
 // =============================================================================
-// 4. CONTROLE DE TEMPO DA BATALHA (CLASSE TEMPO)
+// CONTROLE DE TEMPO DA BATALHA
 // =============================================================================
 
 class Tempo {
@@ -364,11 +365,13 @@ class Tempo {
       clearInterval(this.intervalo);
       this.intervalo = null;
     }
+    const botaoPlay = document.getElementById("botaoIniciarPausarTempo");
+    if (botaoPlay) botaoPlay.innerHTML = `<i class="fa-solid fa-play"></i>`;
   }
 }
 
 // =============================================================================
-// 5. CLASSE PRINCIPAL: CHAVEAMENTOPAINEL (ORQUESTRA TODO O SISTEMA)
+// CLASSE PRINCIPAL: CHAVEAMENTOPAINEL
 // =============================================================================
 
 class ChaveamentoPainel {
@@ -380,6 +383,7 @@ class ChaveamentoPainel {
     this.tempo = new Tempo();
 
     this.confrontoAtivoDuelo = null;
+    this.finalizandoDuelo = false;
     this.temporizadorFifa = null;
     this.temporizadorFadeRodape = null;
     this.indiceFadeRodape = 0;
@@ -388,10 +392,27 @@ class ChaveamentoPainel {
     this.temporizadorPassagemBatalha = null;
     this.idAnimacaoVelocidade = null;
     this.logoTemporariaPatrocinador = "";
+
+    this.indiceJanelaPatrocinador = 0;
+    this.janelaPatrocinadorPausada = false;
+    this.temporizadorJanelaPatrocinador = null;
+    this.inicioCicloJanelaPat = Date.now();
+    this.competidorIdFichaAtual = null;
+    this.versaoEstadoLocal = null;
+    this.ultimoDestaqueVisto = Date.now();
   }
 
-  /** Inicializa o painel carregando tudo direto do banco SQLite */
+  escaparHtml(texto) {
+    return String(texto ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+  }
+
   async iniciar() {
+    SintetizadorSom.preCarregar();
     if (window.Cenario3D) {
       window.Cenario3D.iniciar("tela3D");
     }
@@ -399,9 +420,10 @@ class ChaveamentoPainel {
     await this.sincronizarDoBanco();
     this.vincularEventos();
     this.reiniciarTemporizadorFifa();
+    this.iniciarRotacaoJanelaPatrocinadores();
+    this.iniciarSincronizacaoTempoReal();
   }
 
-  /** Carrega estado completo do banco de dados SQLite e renderiza a tela */
   async sincronizarDoBanco() {
     const estado = await BancoDadosAPI.carregarEstado();
     this.aplicarEstadoRecebido(estado);
@@ -423,7 +445,15 @@ class ChaveamentoPainel {
 
     this.renderizarChaveamento();
     this.renderizarRodapePatrocinadores();
+    this.renderizarJanelaRotativaPatrocinadores();
     this.atualizarPatrocinadorNoPiso3D();
+
+    const tsDestaque = Number(this.configuracoes.destaque_timestamp || 0);
+    const idDestaque = this.configuracoes.destaque_competidor_id;
+    if (idDestaque && tsDestaque > this.ultimoDestaqueVisto) {
+      this.ultimoDestaqueVisto = tsDestaque;
+      this.exibirOverlayApresentacaoCompetidor(idDestaque);
+    }
   }
 
   obterCompetidorPorId(id) {
@@ -436,52 +466,50 @@ class ChaveamentoPainel {
   }
 
   // ===========================================================================
-  // LÓGICA PRINCIPAL DE AVANÇO DO CHAVEAMENTO (SIMPLES E CLARA)
-  // Ex: ao clicar no João -> joao.venceu(); competidor2.perdeu();
-  // O vencedor desce/avança seguindo a linha e fica ESPERANDO o próximo adversário.
+  // AVANÇO DO CHAVEAMENTO
   // ===========================================================================
 
-  async aoClicarCompetidor(confrontoId, competidorClicadoId) {
+  async aoClicarCompetidor(confrontoId, competidorClicadoId, opcoes = {}) {
     if (!competidorClicadoId) return;
     const confronto = this.obterConfronto(confrontoId);
     if (!confronto) return;
 
-    // Som de clique estilo controle / esports ao definir vencedor na chave
-    SintetizadorSom.tocarCliqueControle();
+    if (confronto.vencedor_id !== null && Number(confronto.vencedor_id) === Number(competidorClicadoId)) {
+      return;
+    }
+
+    const silenciarEfeitos = Boolean(opcoes.doDuelo);
+    if (!silenciarEfeitos) {
+      SintetizadorSom.tocarCliqueControle();
+    }
 
     const competidorVencedor = this.obterCompetidorPorId(competidorClicadoId);
     const idAdversario = (Number(confronto.competidor1_id) === Number(competidorClicadoId))
-      ? confronto.competidor2_id
-      : confronto.competidor1_id;
+    ? confronto.competidor2_id
+    : confronto.competidor1_id;
     const competidorPerdedor = this.obterCompetidorPorId(idAdversario);
 
-    // Lógica explícita pedida: vencedor ganha ponto e perdedor perde!
-    // Se o outro lado da chave ainda estiver em batalha, o vencedor avança
-    // até o próximo slot e fica aguardando ("ESPERANDO") o próximo oponente.
     if (competidorVencedor) competidorVencedor.venceu();
     if (competidorPerdedor) competidorPerdedor.perdeu();
 
-    // Executa animação seguindo a linha (vermelha ou azul) e grava no banco SQLite
-    await this.animarAvancoPelaLinhaEGravar(confronto, competidorVencedor, competidorPerdedor);
+    await this.animarAvancoPelaLinhaEGravar(confronto, competidorVencedor, competidorPerdedor, silenciarEfeitos);
   }
 
-  async animarAvancoPelaLinhaEGravar(confronto, competidorVencedor, competidorPerdedor) {
+  async animarAvancoPelaLinhaEGravar(confronto, competidorVencedor, competidorPerdedor, silenciarEfeitos = false) {
     if (!competidorVencedor) return;
 
-    // 1. Localiza cartões atuais no DOM para animar eliminação e saída
     const cardVencedor = document.querySelector(`[data-confronto="${confronto.id}"][data-competidor="${competidorVencedor.id}"]`);
     const cardPerdedor = competidorPerdedor
-      ? document.querySelector(`[data-confronto="${confronto.id}"][data-competidor="${competidorPerdedor.id}"]`)
-      : null;
+    ? document.querySelector(`[data-confronto="${confronto.id}"][data-competidor="${competidorPerdedor.id}"]`)
+    : null;
 
     if (cardPerdedor) {
       cardPerdedor.classList.add("animacao-eliminado");
-      SintetizadorSom.tocarEliminacao();
+      if (!silenciarEfeitos) SintetizadorSom.tocarEliminacao();
     }
 
-    // Descobre destino na chave
     let destinoId = null;
-    let destinoPosicao = null; // 1 ou 2
+    let destinoPosicao = null;
     if (confronto.fase === "oitavas") {
       destinoId = `q${Math.floor(confronto.indice / 2)}`;
       destinoPosicao = confronto.indice % 2 === 0 ? 1 : 2;
@@ -493,12 +521,10 @@ class ChaveamentoPainel {
       destinoPosicao = confronto.indice === 0 ? 1 : 2;
     }
 
-    // Salva a vitória no banco SQLite
     const promessaBanco = BancoDadosAPI.registrarVencedor(confronto.id, competidorVencedor.id);
 
-    // Se for a Grande Final, solta confetes e atualiza
     if (confronto.fase === "final" || !destinoId) {
-      SintetizadorSom.tocarFanfarra();
+      if (!silenciarEfeitos) SintetizadorSom.tocarFanfarra();
       if (window.Cenario3D) window.Cenario3D.dispararConfetesVitoria();
       const estado = await promessaBanco;
       setTimeout(() => this.aplicarEstadoRecebido(estado), 600);
@@ -517,7 +543,7 @@ class ChaveamentoPainel {
       return;
     }
 
-    SintetizadorSom.tocarPulsoLinha();
+    if (!silenciarEfeitos) SintetizadorSom.tocarPulsoLinha();
 
     const rOrigem = cardVencedor.getBoundingClientRect();
     const rDestino = cardDestino.getBoundingClientRect();
@@ -541,22 +567,21 @@ class ChaveamentoPainel {
       meioX = inicioX + (fimX - inicioX) * 0.55;
     }
 
-    // Cria o clone do vencedor viajando pela linha (vermelho ou azul)
     const corClasse = ehLadoVermelho ? "vermelho" : "azul";
     const clone = document.createElement("div");
     clone.className = `clone-vencedor-viajante ${corClasse}`;
     clone.innerHTML = `
-      <div class="clone-avatar">
-        ${competidorVencedor.fotoperfil ? `<img src="${competidorVencedor.fotoperfil}" alt="${competidorVencedor.nome}">` : `<i class="fa-solid fa-bolt"></i>`}
-      </div>
-      <span>${competidorVencedor.nome}</span>
+    <div class="clone-avatar">
+    ${competidorVencedor.fotoperfil ? `<img src="${this.escaparHtml(competidorVencedor.fotoperfil)}" alt="${this.escaparHtml(competidorVencedor.nome)}">` : `<i class="fa-solid fa-bolt"></i>`}
+    </div>
+    <span>${this.escaparHtml(competidorVencedor.nome)}</span>
     `;
     document.body.appendChild(clone);
     clone.style.left = `${inicioX}px`;
     clone.style.top = `${inicioY}px`;
 
     const finalizarViagem = async () => {
-      SintetizadorSom.tocarImpacto();
+      if (!silenciarEfeitos) SintetizadorSom.tocarImpacto();
       if (window.Cenario3D) {
         window.Cenario3D.dispararImpacto3D(ehLadoVermelho ? 0xff2e44 : 0x1e90ff);
       }
@@ -578,12 +603,12 @@ class ChaveamentoPainel {
       const tl = gsap.timeline({ onComplete: finalizarViagem });
       if (ehVerticalFinal) {
         tl.to(clone, { top: meioY, duration: 0.34, ease: "power2.inOut" })
-          .to(clone, { left: fimX, duration: 0.34, ease: "power2.inOut" })
-          .to(clone, { top: fimY, duration: 0.34, ease: "power2.out" });
+        .to(clone, { left: fimX, duration: 0.34, ease: "power2.inOut" })
+        .to(clone, { top: fimY, duration: 0.34, ease: "power2.out" });
       } else {
         tl.to(clone, { left: meioX, duration: 0.34, ease: "power2.inOut" })
-          .to(clone, { top: fimY, duration: 0.36, ease: "power2.inOut" })
-          .to(clone, { left: fimX, duration: 0.34, ease: "power2.out" });
+        .to(clone, { top: fimY, duration: 0.36, ease: "power2.inOut" })
+        .to(clone, { left: fimX, duration: 0.34, ease: "power2.out" });
       }
     } else {
       setTimeout(finalizarViagem, 800);
@@ -598,16 +623,16 @@ class ChaveamentoPainel {
   }
 
   // ===========================================================================
-  // RENDERIZAÇÃO DO CHAVEAMENTO (LADO VERMELHO À ESQUERDA | LADO AZUL À DIREITA)
+  // RENDERIZAÇÃO DO CHAVEAMENTO
   // ===========================================================================
 
   criarHtmlSlotCompetidor(confronto, competidorId, posicaoNoConfronto) {
     const comp = this.obterCompetidorPorId(competidorId);
-    const nome = comp ? comp.nome : "EM DISPUTA";
-    const crew = comp ? comp.crew : "ESPERANDO";
+    const nome = comp ? this.escaparHtml(comp.nome) : "EM DISPUTA";
+    const crew = comp ? this.escaparHtml(comp.crew) : "ESPERANDO";
     const avatar = (comp && comp.fotoperfil)
-      ? `<img src="${comp.fotoperfil}" alt="${nome}">`
-      : `<i class="fa-solid fa-person-running" style="font-size:0.75rem; color:${confronto.lado === 'vermelho' ? '#ff2e44' : '#00d4ff'};"></i>`;
+    ? `<img src="${this.escaparHtml(comp.fotoperfil)}" alt="${nome}">`
+    : `<i class="fa-solid fa-person-running" style="font-size:0.75rem; color:${confronto.lado === 'vermelho' ? '#ff2e44' : '#00d4ff'};"></i>`;
 
     const ehVencedor = confronto.vencedor_id !== null && Number(confronto.vencedor_id) === Number(competidorId);
     const ehEliminado = confronto.vencedor_id !== null && competidorId !== null && Number(confronto.vencedor_id) !== Number(competidorId);
@@ -615,47 +640,46 @@ class ChaveamentoPainel {
     const classeEstado = ehVencedor ? "competidor-vencedor" : (ehEliminado ? "competidor-eliminado" : "");
 
     return `
-      <div class="cartao-competidor ${classeEstado}"
-           data-confronto="${confronto.id}"
-           data-posicao="${posicaoNoConfronto}"
-           data-competidor="${competidorId || ''}"
-           onclick="painel.aoClicarCompetidor('${confronto.id}', ${competidorId || 'null'})"
-           title="${comp ? 'Clique para classificar como vencedor' : ''}">
-        <div class="foto-perfil-slot">${avatar}</div>
-        <div class="textos-slot">
-          <span class="nome-competidor">${nome}</span>
-          <span class="crew-competidor">${crew}</span>
-        </div>
-        ${comp ? `
-          <div class="acoes-flutuantes-slot">
-            <button class="botao-ficha-slot" title="Ver ficha completa" onclick="event.stopPropagation(); painel.abrirModalFicha(${comp.id})">
-              <i class="fa-solid fa-info"></i>
-            </button>
-            ${!ehVencedor ? `
-              <button class="botao-vencer-slot" title="Venceu!" onclick="event.stopPropagation(); painel.aoClicarCompetidor('${confronto.id}', ${comp.id})">
-                <i class="fa-solid fa-check"></i>
-              </button>
-            ` : ''}
-          </div>
+    <div class="cartao-competidor ${classeEstado}"
+    data-confronto="${confronto.id}"
+    data-posicao="${posicaoNoConfronto}"
+    data-competidor="${competidorId || ''}"
+    onclick="painel.aoClicarCompetidor('${confronto.id}', ${competidorId || 'null'})"
+    title="${comp ? 'Clique para classificar como vencedor' : ''}">
+    <div class="foto-perfil-slot">${avatar}</div>
+    <div class="textos-slot">
+    <span class="nome-competidor">${nome}</span>
+    <span class="crew-competidor">${crew}</span>
+    </div>
+    ${comp ? `
+      <div class="acoes-flutuantes-slot">
+      <button class="botao-ficha-slot" title="Ver ficha completa" onclick="event.stopPropagation(); painel.abrirModalFicha(${comp.id})">
+      <i class="fa-solid fa-info"></i>
+      </button>
+      ${!ehVencedor ? `
+        <button class="botao-vencer-slot" title="Venceu!" onclick="event.stopPropagation(); painel.aoClicarCompetidor('${confronto.id}', ${comp.id})">
+        <i class="fa-solid fa-check"></i>
+        </button>
         ` : ''}
-      </div>
-    `;
+        </div>
+        ` : ''}
+        </div>
+        `;
   }
 
   criarHtmlUnidadeConfronto(confrontoId) {
     const conf = this.obterConfronto(confrontoId);
     if (!conf) return "";
     return `
-      <div class="unidade-confronto" id="caixa_${conf.id}">
-        ${this.criarHtmlSlotCompetidor(conf, conf.competidor1_id, 1)}
-        <div class="selo-versus-confronto" onclick="painel.abrirTelaDuelo('${conf.id}')" title="Abrir Duelo 1x1!">X</div>
-        ${this.criarHtmlSlotCompetidor(conf, conf.competidor2_id, 2)}
-      </div>
+    <div class="unidade-confronto" id="caixa_${conf.id}">
+    ${this.criarHtmlSlotCompetidor(conf, conf.competidor1_id, 1)}
+    <div class="selo-versus-confronto" onclick="painel.abrirTelaDuelo('${conf.id}')" title="Abrir Duelo 1x1!">X</div>
+    ${this.criarHtmlSlotCompetidor(conf, conf.competidor2_id, 2)}
+    </div>
     `;
   }
 
   renderizarChaveamento() {
-    // Aplica o modelo escolhido de chaveamento ("16", "8" ou "4" competidores)
     const modelo = String(this.configuracoes.modelo_chaveamento || "16");
     const palco = document.getElementById("palcoChaveamento");
     if (palco) {
@@ -667,49 +691,42 @@ class ChaveamentoPainel {
       seletorModelo.value = modelo;
     }
 
-    // 1. Oitavas Vermelhas (Esquerda: o0, o1, o2, o3)
     const gOitVerm = document.getElementById("grupoOitavasVermelho");
     if (gOitVerm) gOitVerm.innerHTML = ["o0", "o1", "o2", "o3"].map(id => this.criarHtmlUnidadeConfronto(id)).join("");
 
-    // 2. Quartas Vermelhas (Esquerda: q0, q1)
     const gQuaVerm = document.getElementById("grupoQuartasVermelho");
     if (gQuaVerm) gQuaVerm.innerHTML = ["q0", "q1"].map(id => this.criarHtmlUnidadeConfronto(id)).join("");
 
-    // 3. Semifinal Vermelha (Centro Esquerda: s0)
     const lSemVerm = document.getElementById("listaSemiVermelho");
     if (lSemVerm) {
       const s0 = this.obterConfronto("s0");
       if (s0) {
         lSemVerm.innerHTML = `
-          ${this.criarHtmlSlotCompetidor(s0, s0.competidor1_id, 1)}
-          <div class="selo-versus-confronto" onclick="painel.abrirTelaDuelo('s0')" title="Duelo Semifinal Vermelha!">X</div>
-          ${this.criarHtmlSlotCompetidor(s0, s0.competidor2_id, 2)}
+        ${this.criarHtmlSlotCompetidor(s0, s0.competidor1_id, 1)}
+        <div class="selo-versus-confronto" onclick="painel.abrirTelaDuelo('s0')" title="Duelo Semifinal Vermelha!">X</div>
+        ${this.criarHtmlSlotCompetidor(s0, s0.competidor2_id, 2)}
         `;
       }
     }
 
-    // 4. Semifinal Azul (Centro Direita: s1)
     const lSemAzul = document.getElementById("listaSemiAzul");
     if (lSemAzul) {
       const s1 = this.obterConfronto("s1");
       if (s1) {
         lSemAzul.innerHTML = `
-          ${this.criarHtmlSlotCompetidor(s1, s1.competidor1_id, 1)}
-          <div class="selo-versus-confronto" onclick="painel.abrirTelaDuelo('s1')" title="Duelo Semifinal Azul!">X</div>
-          ${this.criarHtmlSlotCompetidor(s1, s1.competidor2_id, 2)}
+        ${this.criarHtmlSlotCompetidor(s1, s1.competidor1_id, 1)}
+        <div class="selo-versus-confronto" onclick="painel.abrirTelaDuelo('s1')" title="Duelo Semifinal Azul!">X</div>
+        ${this.criarHtmlSlotCompetidor(s1, s1.competidor2_id, 2)}
         `;
       }
     }
 
-    // 5. Quartas Azuis (Direita: q2, q3)
     const gQuaAzul = document.getElementById("grupoQuartasAzul");
     if (gQuaAzul) gQuaAzul.innerHTML = ["q2", "q3"].map(id => this.criarHtmlUnidadeConfronto(id)).join("");
 
-    // 6. Oitavas Azuis (Direita: o4, o5, o6, o7)
     const gOitAzul = document.getElementById("grupoOitavasAzul");
     if (gOitAzul) gOitAzul.innerHTML = ["o4", "o5", "o6", "o7"].map(id => this.criarHtmlUnidadeConfronto(id)).join("");
 
-    // 7. Grande Final (Vermelho vs Azul)
     const confFinal = this.obterConfronto("final");
     if (confFinal) {
       const fVerm = this.obterCompetidorPorId(confFinal.competidor1_id);
@@ -718,14 +735,14 @@ class ChaveamentoPainel {
       document.getElementById("nomeFinalistaVermelho").textContent = fVerm ? fVerm.nome : "FINALISTA VERMELHO";
       document.getElementById("crewFinalistaVermelho").textContent = fVerm ? fVerm.crew : "LADO VERMELHO";
       document.getElementById("fotoFinalistaVermelho").innerHTML = (fVerm && fVerm.fotoperfil)
-        ? `<img src="${fVerm.fotoperfil}" alt="${fVerm.nome}">`
-        : `<i class="fa-solid fa-crown" style="color:#ff2e44;"></i>`;
+      ? `<img src="${this.escaparHtml(fVerm.fotoperfil)}" alt="${this.escaparHtml(fVerm.nome)}">`
+      : `<i class="fa-solid fa-crown" style="color:#ff2e44;"></i>`;
 
       document.getElementById("nomeFinalistaAzul").textContent = fAzul ? fAzul.nome : "FINALISTA AZUL";
       document.getElementById("crewFinalistaAzul").textContent = fAzul ? fAzul.crew : "LADO AZUL";
       document.getElementById("fotoFinalistaAzul").innerHTML = (fAzul && fAzul.fotoperfil)
-        ? `<img src="${fAzul.fotoperfil}" alt="${fAzul.nome}">`
-        : `<i class="fa-solid fa-crown" style="color:#00d4ff;"></i>`;
+      ? `<img src="${this.escaparHtml(fAzul.fotoperfil)}" alt="${this.escaparHtml(fAzul.nome)}">`
+      : `<i class="fa-solid fa-crown" style="color:#00d4ff;"></i>`;
 
       const slotV = document.getElementById("finalistaVermelho");
       const slotA = document.getElementById("finalistaAzul");
@@ -743,7 +760,6 @@ class ChaveamentoPainel {
       }
     }
 
-    // 8. Anúncio do Campeão
     const caixaCamp = document.getElementById("caixaCampeao");
     const campeaoId = this.configuracoes.campeao_id;
     const campeao = this.obterCompetidorPorId(campeaoId);
@@ -759,10 +775,6 @@ class ChaveamentoPainel {
 
     requestAnimationFrame(() => this.desenharLinhasChaveamento());
   }
-
-  // ===========================================================================
-  // DESENHO DAS LINHAS SVG (VERMELHAS NA ESQUERDA, AZUIS NA DIREITA)
-  // ===========================================================================
 
   desenharLinhasChaveamento() {
     const svg = document.getElementById("camadaLinhasSvg");
@@ -826,7 +838,6 @@ class ChaveamentoPainel {
 
     const modelo = String(this.configuracoes.modelo_chaveamento || "16");
 
-    // Lado Vermelho (Oitavas -> Quartas -> Semifinal Vermelha)
     if (modelo === "16") {
       conectarHorizontal("o0", "q0", 1, "vermelho");
       conectarHorizontal("o1", "q0", 2, "vermelho");
@@ -838,7 +849,6 @@ class ChaveamentoPainel {
       conectarHorizontal("q1", "s0", 2, "vermelho");
     }
 
-    // Lado Azul (Oitavas -> Quartas -> Semifinal Azul)
     if (modelo === "16") {
       conectarHorizontal("o4", "q2", 1, "azul");
       conectarHorizontal("o5", "q2", 2, "azul");
@@ -850,7 +860,6 @@ class ChaveamentoPainel {
       conectarHorizontal("q3", "s1", 2, "azul");
     }
 
-    // Conexão Vertical das Semifinais para a Grande Final (Vermelha sobe esquerda, Azul sobe direita)
     const conectarSemiFinal = (caixaSel, finalSel, confrontoId, cor) => {
       const conf = this.obterConfronto(confrontoId);
       const caixa = medir(caixaSel);
@@ -864,8 +873,8 @@ class ChaveamentoPainel {
       grupoBase.innerHTML += `<path d="${caminho}" class="${ehVermelho ? 'linha-base-vermelha' : 'linha-base-azul'}" />`;
       if (conf.vencedor_id !== null) {
         grupoAtivo.innerHTML += `
-          <path d="${caminho}" class="${ehVermelho ? 'linha-ativa-vermelha' : 'linha-ativa-azul'}" />
-          <path d="${caminho}" class="${ehVermelho ? 'pulso-energia-vermelho' : 'pulso-energia-azul'}" />
+        <path d="${caminho}" class="${ehVermelho ? 'linha-ativa-vermelha' : 'linha-ativa-azul'}" />
+        <path d="${caminho}" class="${ehVermelho ? 'pulso-energia-vermelho' : 'pulso-energia-azul'}" />
         `;
       }
     };
@@ -875,8 +884,68 @@ class ChaveamentoPainel {
   }
 
   // ===========================================================================
-  // TELA DE DUELO 1X1 (FOTOS TREMENDO E SE CHOCANDO + CRONÔMETRO)
+  // TELA DE DUELO 1X1 RESPEITANDO A COR DA FASE
   // ===========================================================================
+
+  aplicarTemaDuelo(ladoConfronto) {
+    const tela = document.getElementById("telaDuelo");
+    const l1 = document.getElementById("ladoLutador1");
+    const l2 = document.getElementById("ladoLutador2");
+    const aura1 = document.getElementById("auraHeroi1");
+    const aura2 = document.getElementById("auraHeroi2");
+    const est1 = document.getElementById("estiloHeroi1");
+    const est2 = document.getElementById("estiloHeroi2");
+    const btn1 = document.getElementById("botaoVence1");
+    const btn2 = document.getElementById("botaoVence2");
+    const etq1 = document.getElementById("etiquetaCanto1");
+    const etq2 = document.getElementById("etiquetaCanto2");
+    if (!tela || !l1 || !l2) return { cor1: "vermelho", cor2: "azul" };
+
+    tela.classList.remove("duelo-vermelho", "duelo-azul", "duelo-final");
+
+    const aplicarCorNoLado = (ladoEl, auraEl, estEl, btnEl, cor) => {
+      const ehVerm = cor === "vermelho";
+      ladoEl.classList.toggle("canto-vermelho", ehVerm);
+      ladoEl.classList.toggle("canto-azul", !ehVerm);
+      if (auraEl) {
+        auraEl.classList.toggle("aura-vermelha", ehVerm);
+        auraEl.classList.toggle("aura-azul", !ehVerm);
+      }
+      if (estEl) {
+        estEl.classList.toggle("tag-estilo-vermelho", ehVerm);
+        estEl.classList.toggle("tag-estilo-azul", !ehVerm);
+      }
+      if (btnEl) {
+        btnEl.classList.toggle("botao-vence-vermelho", ehVerm);
+        btnEl.classList.toggle("botao-vence-azul", !ehVerm);
+      }
+    };
+
+    if (ladoConfronto === "vermelho") {
+      tela.classList.add("duelo-vermelho");
+      aplicarCorNoLado(l1, aura1, est1, btn1, "vermelho");
+      aplicarCorNoLado(l2, aura2, est2, btn2, "vermelho");
+      if (etq1) etq1.innerHTML = `<i class="fa-solid fa-bolt"></i> CHAVE VERMELHA • LUTADOR 1`;
+      if (etq2) etq2.innerHTML = `<i class="fa-solid fa-bolt"></i> CHAVE VERMELHA • LUTADOR 2`;
+      return { cor1: "vermelho", cor2: "vermelho" };
+    }
+
+    if (ladoConfronto === "azul") {
+      tela.classList.add("duelo-azul");
+      aplicarCorNoLado(l1, aura1, est1, btn1, "azul");
+      aplicarCorNoLado(l2, aura2, est2, btn2, "azul");
+      if (etq1) etq1.innerHTML = `<i class="fa-solid fa-bolt"></i> CHAVE AZUL • LUTADOR 1`;
+      if (etq2) etq2.innerHTML = `<i class="fa-solid fa-bolt"></i> CHAVE AZUL • LUTADOR 2`;
+      return { cor1: "azul", cor2: "azul" };
+    }
+
+    tela.classList.add("duelo-final");
+    aplicarCorNoLado(l1, aura1, est1, btn1, "vermelho");
+    aplicarCorNoLado(l2, aura2, est2, btn2, "azul");
+    if (etq1) etq1.innerHTML = `<i class="fa-solid fa-crown"></i> FINALISTA • CANTO VERMELHO`;
+    if (etq2) etq2.innerHTML = `<i class="fa-solid fa-crown"></i> FINALISTA • CANTO AZUL`;
+    return { cor1: "vermelho", cor2: "azul" };
+  }
 
   abrirTelaDuelo(confrontoId) {
     const conf = this.obterConfronto(confrontoId);
@@ -886,44 +955,48 @@ class ChaveamentoPainel {
     if (window.Cenario3D) window.Cenario3D.mudarParaModoDuelo();
 
     this.confrontoAtivoDuelo = conf;
+    this.finalizandoDuelo = false;
+
     const p1 = this.obterCompetidorPorId(conf.competidor1_id);
     const p2 = this.obterCompetidorPorId(conf.competidor2_id);
+    const cores = this.aplicarTemaDuelo(conf.lado);
 
     const titulos = {
-      oitavas: `OITAVAS DE FINAL • CONFRONTO ${conf.indice + 1}`,
-      quartas: `QUARTAS DE FINAL • CONFRONTO ${conf.indice + 1}`,
+      oitavas: `OITAVAS • CHAVE ${conf.lado.toUpperCase()} • CONFRONTO ${(conf.indice % 4) + 1}`,
+      quartas: `QUARTAS • CHAVE ${conf.lado.toUpperCase()} • CONFRONTO ${(conf.indice % 2) + 1}`,
       semifinais: `SEMIFINAL ${conf.lado.toUpperCase()}`,
       final: `GRANDE FINAL • VERMELHO VS AZUL`
     };
     document.getElementById("tituloFaseDuelo").textContent = titulos[conf.fase] || "BATALHA 1X1";
 
-    document.getElementById("fotoHeroi1").src = (p1 && p1.fotoperfil) ? p1.fotoperfil : this.gerarSilhuetaPadrao("vermelho");
+    document.getElementById("fotoHeroi1").src = (p1 && p1.fotoperfil) ? p1.fotoperfil : this.gerarSilhuetaPadrao(cores.cor1);
     document.getElementById("nomeHeroi1").textContent = p1 ? p1.nome : "COMPETIDOR 1";
-    document.getElementById("crewHeroi1").textContent = p1 ? p1.crew : "LADO VERMELHO";
+    document.getElementById("crewHeroi1").textContent = p1 ? p1.crew : `LADO ${cores.cor1.toUpperCase()}`;
     document.getElementById("estiloHeroi1").textContent = p1 ? p1.estilo : "ALL STYLE";
     document.getElementById("bioHeroi1").textContent = p1 ? (p1.biografia || "Sem descrição cadastrada.") : "";
 
-    document.getElementById("fotoHeroi2").src = (p2 && p2.fotoperfil) ? p2.fotoperfil : this.gerarSilhuetaPadrao("azul");
+    document.getElementById("fotoHeroi2").src = (p2 && p2.fotoperfil) ? p2.fotoperfil : this.gerarSilhuetaPadrao(cores.cor2);
     document.getElementById("nomeHeroi2").textContent = p2 ? p2.nome : "COMPETIDOR 2";
-    document.getElementById("crewHeroi2").textContent = p2 ? p2.crew : "LADO AZUL";
+    document.getElementById("crewHeroi2").textContent = p2 ? p2.crew : `LADO ${cores.cor2.toUpperCase()}`;
     document.getElementById("estiloHeroi2").textContent = p2 ? p2.estilo : "ALL STYLE";
     document.getElementById("bioHeroi2").textContent = p2 ? (p2.biografia || "Sem descrição cadastrada.") : "";
 
     this.tempo.reiniciar();
     this.pararTremorFotos();
 
-    // Reseta o modo "Ver Fotos de Perto" e o aviso de tempo da batalha
     document.getElementById("palcoDuelo")?.classList.remove("modo-fotos-perto");
     const btnPerto = document.getElementById("botaoVerFotosPerto");
     if (btnPerto) btnPerto.classList.remove("ativo", "ferramenta-ativa");
+
     const avisoTempo = document.getElementById("avisoTempoEsgotadoDuelo");
     if (avisoTempo) {
-      avisoTempo.innerHTML = `<i class="fa-solid fa-fire"></i> BATALHA ALL STYLE 1X1`;
+      const textoLado = conf.lado === "final" ? "GRANDE FINAL • VERMELHO VS AZUL" : `BATALHA CHAVE ${conf.lado.toUpperCase()}`;
+      avisoTempo.innerHTML = `<i class="fa-solid fa-fire"></i> ${textoLado}`;
       avisoTempo.classList.remove("tempo-esgotado");
     }
 
     document.getElementById("telaDuelo").classList.remove("oculto");
-    this.iniciarLinhasVelocidade();
+    this.iniciarLinhasVelocidade(conf.lado);
 
     if (this.configuracoes.modo_fifa === "inicio_luta") {
       setTimeout(() => this.dispararTarjaFifaAleatoria(false), 600);
@@ -941,11 +1014,11 @@ class ChaveamentoPainel {
     this.pararTremorFotos();
     this.pararLinhasVelocidade();
     this.confrontoAtivoDuelo = null;
+    this.finalizandoDuelo = false;
 
     if (window.Cenario3D) window.Cenario3D.mudarParaModoChaveamento();
   }
 
-  /** Aproxima e amplia lado a lado as fotos de ambos os competidores no duelo */
   alternarFotosDePerto() {
     SintetizadorSom.tocarCliqueControle();
     const palcoDuelo = document.getElementById("palcoDuelo");
@@ -960,7 +1033,6 @@ class ChaveamentoPainel {
     this.mostrarAvisoFlutuante(ativo ? "FOTOS DE PERTO ATIVADO (Z para voltar)" : "VISÃO NORMAL DE DUELO");
   }
 
-  /** Efeito em que as duas fotos avançam, se batem no centro com faíscas e tremem */
   dispararChoqueFotos() {
     const mold1 = document.getElementById("molduraFoto1");
     const mold2 = document.getElementById("molduraFoto2");
@@ -968,6 +1040,9 @@ class ChaveamentoPainel {
     const onda = document.getElementById("ondaChoqueVs");
     const tela = document.getElementById("telaDuelo");
     if (!mold1 || !mold2) return;
+
+    const ladoDuelo = this.confrontoAtivoDuelo ? this.confrontoAtivoDuelo.lado : "final";
+    const corImpacto = ladoDuelo === "vermelho" ? 0xff2e44 : (ladoDuelo === "azul" ? 0x00d4ff : 0xffffff);
 
     if (window.gsap) {
       gsap.killTweensOf([mold1, mold2]);
@@ -993,24 +1068,24 @@ class ChaveamentoPainel {
       });
 
       tl.to(mold1, { x: -28, rotation: -4, duration: 0.2, ease: "power2.in" }, 0)
-        .to(mold2, { x: 28, rotation: 4, duration: 0.2, ease: "power2.in" }, 0)
-        .to(mold1, { x: dist1, rotation: 8, scale: 1.14, duration: 0.2, ease: "power4.in" }, 0.2)
-        .to(mold2, { x: -dist2, rotation: -8, scale: 1.14, duration: 0.2, ease: "power4.in" }, 0.2)
-        .call(() => {
-          SintetizadorSom.tocarChoque();
-          if (window.Cenario3D) window.Cenario3D.dispararImpacto3D(0xffffff);
-          if (tela) {
-            tela.classList.add("efeito-tremor-tela");
-            setTimeout(() => tela.classList.remove("efeito-tremor-tela"), 450);
-          }
-          if (onda) {
-            onda.classList.remove("ativa");
-            void onda.offsetWidth;
-            onda.classList.add("ativa");
-          }
-          this.gerarFaiscasChoque(32);
-        }, null, 0.4)
-        .to([mold1, mold2], { x: 0, rotation: 0, scale: 1, duration: 0.55, ease: "elastic.out(1, 0.6)" }, 0.48);
+      .to(mold2, { x: 28, rotation: 4, duration: 0.2, ease: "power2.in" }, 0)
+      .to(mold1, { x: dist1, rotation: 8, scale: 1.14, duration: 0.2, ease: "power4.in" }, 0.2)
+      .to(mold2, { x: -dist2, rotation: -8, scale: 1.14, duration: 0.2, ease: "power4.in" }, 0.2)
+      .call(() => {
+        SintetizadorSom.tocarChoque();
+        if (window.Cenario3D) window.Cenario3D.dispararImpacto3D(corImpacto);
+        if (tela) {
+          tela.classList.add("efeito-tremor-tela");
+          setTimeout(() => tela.classList.remove("efeito-tremor-tela"), 450);
+        }
+        if (onda) {
+          onda.classList.remove("ativa");
+          void onda.offsetWidth;
+          onda.classList.add("ativa");
+        }
+        this.gerarFaiscasChoque(32, ladoDuelo);
+      }, null, 0.4)
+      .to([mold1, mold2], { x: 0, rotation: 0, scale: 1, duration: 0.55, ease: "elastic.out(1, 0.6)" }, 0.48);
     }
   }
 
@@ -1033,10 +1108,12 @@ class ChaveamentoPainel {
     });
   }
 
-  gerarFaiscasChoque(qtd = 28) {
+  gerarFaiscasChoque(qtd = 28, lado = "final") {
     const container = document.getElementById("containerFaiscasChoque");
     if (!container) return;
     container.innerHTML = "";
+    const corBrilho = lado === "vermelho" ? "#ff2e44" : (lado === "azul" ? "#00d4ff" : "#ffd700");
+
     for (let i = 0; i < qtd; i++) {
       const f = document.createElement("div");
       f.className = "particula-faisca";
@@ -1045,17 +1122,22 @@ class ChaveamentoPainel {
       f.style.setProperty("--tx", `${Math.cos(ang) * dist}px`);
       f.style.setProperty("--ty", `${Math.sin(ang) * dist}px`);
       f.style.setProperty("--rot", `${Math.random() * 360}deg`);
+      f.style.boxShadow = `0 0 12px ${corBrilho}, 0 0 25px ${corBrilho}`;
       container.appendChild(f);
     }
     setTimeout(() => { container.innerHTML = ""; }, 800);
   }
 
   async declararVencedorDuelo(indiceLado) {
-    if (!this.confrontoAtivoDuelo) return;
+    if (!this.confrontoAtivoDuelo || this.finalizandoDuelo) return;
     const conf = this.confrontoAtivoDuelo;
     const vencedorId = indiceLado === 0 ? conf.competidor1_id : conf.competidor2_id;
     const vencedor = this.obterCompetidorPorId(vencedorId);
     if (!vencedor) return;
+
+    this.finalizandoDuelo = true;
+    this.tempo.parar();
+    this.pararTremorFotos();
 
     SintetizadorSom.tocarFanfarra();
     if (window.Cenario3D) window.Cenario3D.dispararConfetesVitoria();
@@ -1063,10 +1145,9 @@ class ChaveamentoPainel {
     document.getElementById("tituloVencedorSplash").textContent = `${vencedor.nome} VENCEU!`;
     document.getElementById("splashVitoriaDuelo").classList.remove("oculto");
 
-    await this.aoClicarCompetidor(conf.id, vencedor.id);
+    await this.aoClicarCompetidor(conf.id, vencedor.id, { doDuelo: true });
     setTimeout(() => {
       this.fecharTelaDuelo();
-      // Se não for a Grande Final, exibe a tela de passagem com patrocinadores entre batalhas
       if (conf.fase !== "final") {
         this.exibirPassagemEntreBatalhas("PASSAGEM ENTRE BATALHAS • APOIO OFICIAL", false);
       }
@@ -1082,31 +1163,34 @@ class ChaveamentoPainel {
   gerarSilhuetaPadrao(lado) {
     const cor = lado === "vermelho" ? "#ff2e44" : "#00d4ff";
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 560" width="400" height="560">
-      <rect width="400" height="560" fill="#090a12" rx="16" stroke="${cor}" stroke-width="3"/>
-      <circle cx="200" cy="150" r="46" fill="${cor}"/>
-      <path d="M140 215 L260 215 L295 360 L240 400 L200 310 L160 400 L105 360 Z" fill="${cor}"/>
-      <text x="200" y="510" font-family="Arial, sans-serif" font-size="22" font-weight="bold" fill="#ffffff" text-anchor="middle">ALL STREET ROCK</text>
+    <rect width="400" height="560" fill="#090a12" rx="16" stroke="${cor}" stroke-width="3"/>
+    <circle cx="200" cy="150" r="46" fill="${cor}"/>
+    <path d="M140 215 L260 215 L295 360 L240 400 L200 310 L160 400 L105 360 Z" fill="${cor}"/>
+    <text x="200" y="510" font-family="Arial, sans-serif" font-size="22" font-weight="bold" fill="#ffffff" text-anchor="middle">ALL STREET ROCK</text>
     </svg>`;
     return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   }
 
-  // ===========================================================================
-  // LINHAS DE VELOCIDADE DO DUELO
-  // ===========================================================================
-
-  iniciarLinhasVelocidade() {
+  iniciarLinhasVelocidade(lado = "final") {
+    this.pararLinhasVelocidade();
     const canvas = document.getElementById("canvasLinhasVelocidade");
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     canvas.width = window.innerWidth;
     canvas.height = window.innerHeight;
 
+    const escolherCor = () => {
+      if (lado === "vermelho") return Math.random() < 0.7 ? "rgba(255,46,68,0.32)" : "rgba(255,140,80,0.22)";
+      if (lado === "azul") return Math.random() < 0.7 ? "rgba(0,212,255,0.32)" : "rgba(30,144,255,0.22)";
+      return Math.random() < 0.5 ? "rgba(255,46,68,0.28)" : "rgba(0,212,255,0.28)";
+    };
+
     const linhas = Array.from({ length: 40 }, () => ({
       angulo: Math.random() * Math.PI * 2,
-      comp: 160 + Math.random() * 280,
-      vel: 18 + Math.random() * 24,
-      dist: Math.random() * 800,
-      cor: Math.random() < 0.5 ? "rgba(255,46,68,0.28)" : "rgba(0,212,255,0.28)"
+                                                     comp: 160 + Math.random() * 280,
+                                                     vel: 18 + Math.random() * 24,
+                                                     dist: Math.random() * 800,
+                                                     cor: escolherCor()
     }));
 
     const desenhar = () => {
@@ -1136,7 +1220,7 @@ class ChaveamentoPainel {
   }
 
   // ===========================================================================
-  // MODAL CRUD DE COMPETIDORES & UPLOAD DE FOTOS PARA O BANCO
+  // MODAL CRUD DE COMPETIDORES, UPLOAD E EXIBIÇÃO NA HORA
   // ===========================================================================
 
   abrirModalCadastroCompetidores() {
@@ -1148,36 +1232,48 @@ class ChaveamentoPainel {
     document.getElementById("modalCadastroCompetidores").classList.add("oculto");
   }
 
+  posEstaAtivaNoModelo(pos, modelo) {
+    if (modelo === "4") return (pos >= 0 && pos <= 1) || (pos >= 8 && pos <= 9);
+    if (modelo === "8") return (pos >= 0 && pos <= 3) || (pos >= 8 && pos <= 11);
+    return true;
+  }
+
   renderizarEditorCompetidores() {
     const grade = document.getElementById("gradeEditorCompetidores");
     if (!grade) return;
     grade.innerHTML = "";
+    const modelo = String(this.configuracoes.modelo_chaveamento || "16");
 
     this.competidores.forEach((comp, idx) => {
       const classeLado = comp.lado === "vermelho" ? "lado-vermelho" : "lado-azul";
+      const ativa = this.posEstaAtivaNoModelo(comp.posicao ?? idx, modelo);
       const previa = comp.fotoperfil
-        ? `<img src="${comp.fotoperfil}" alt="${comp.nome}">`
-        : `<i class="fa-solid fa-user-ninja" style="color:#fff;"></i>`;
+      ? `<img src="${this.escaparHtml(comp.fotoperfil)}" alt="${this.escaparHtml(comp.nome)}">`
+      : `<i class="fa-solid fa-user-ninja" style="color:#fff;"></i>`;
 
       grade.innerHTML += `
-        <div class="cartao-edicao-competidor ${classeLado}">
-          <div class="topo-edicao-competidor">
-            <div class="previa-foto-edicao" id="previaFoto_${comp.id}">${previa}</div>
-            <div>
-              <span class="etiqueta-posicao ${comp.lado}">#${idx + 1} • LADO ${comp.lado.toUpperCase()}</span>
-              <div class="acoes-foto-edicao">
-                <label class="botao-foto-edicao">
-                  <i class="fa-solid fa-camera"></i> Upload Foto
-                  <input type="file" accept="image/*" class="oculto" onchange="painel.uploadFotoCompetidor(event, ${comp.id})">
-                </label>
-              </div>
-            </div>
-          </div>
-          <input type="text" id="campoNome_${comp.id}" value="${comp.nome}" placeholder="Nome Artístico">
-          <input type="text" id="campoCrew_${comp.id}" value="${comp.crew}" placeholder="Crew / Cidade">
-          <input type="text" id="campoEstilo_${comp.id}" value="${comp.estilo}" placeholder="Estilo de Dança">
-          <textarea id="campoBio_${comp.id}" placeholder="Breve descrição do competidor...">${comp.biografia}</textarea>
-        </div>
+      <div class="cartao-edicao-competidor ${classeLado} ${ativa ? "" : "vaga-fora-modelo"}">
+      <div class="topo-edicao-competidor">
+      <div class="previa-foto-edicao" id="previaFoto_${comp.id}">${previa}</div>
+      <div>
+      <span class="etiqueta-posicao ${comp.lado}">#${idx + 1} • LADO ${comp.lado.toUpperCase()}</span>
+      ${!ativa ? `<span class="selo-fora-modelo">Fora do modelo ${modelo}</span>` : ""}
+      <div class="acoes-foto-edicao">
+      <label class="botao-foto-edicao">
+      <i class="fa-solid fa-camera"></i> Upload Foto
+      <input type="file" accept="image/*" class="oculto" onchange="painel.uploadFotoCompetidor(event, ${comp.id})">
+      </label>
+      <button type="button" class="botao-foto-edicao botao-destaque-foto" onclick="painel.mostrarCompetidorNaHora(${comp.id})" title="Mostrar foto no telão agora">
+      <i class="fa-solid fa-tv"></i> Mostrar Agora
+      </button>
+      </div>
+      </div>
+      </div>
+      <input type="text" id="campoNome_${comp.id}" value="${this.escaparHtml(comp.nome)}" placeholder="Nome Artístico">
+      <input type="text" id="campoCrew_${comp.id}" value="${this.escaparHtml(comp.crew)}" placeholder="Crew / Cidade">
+      <input type="text" id="campoEstilo_${comp.id}" value="${this.escaparHtml(comp.estilo)}" placeholder="Estilo de Dança">
+      <textarea id="campoBio_${comp.id}" placeholder="Breve descrição do competidor...">${this.escaparHtml(comp.biografia)}</textarea>
+      </div>
       `;
     });
   }
@@ -1191,16 +1287,116 @@ class ChaveamentoPainel {
       this.aplicarEstadoRecebido(resp.estado);
       this.renderizarEditorCompetidores();
       SintetizadorSom.tocarPulsoLinha();
+
+      if (document.getElementById("marcarMostrarAoEnviarFoto")?.checked) {
+        await this.mostrarCompetidorNaHora(compId);
+      }
     }
+  }
+
+  async uploadFotoNoDuelo(evento, indiceLado) {
+    if (!this.confrontoAtivoDuelo) return;
+    const arquivo = evento.target.files[0];
+    if (!arquivo) return;
+    const compId = indiceLado === 0 ? this.confrontoAtivoDuelo.competidor1_id : this.confrontoAtivoDuelo.competidor2_id;
+    if (!compId) return;
+
+    const base64 = await this.lerArquivoBase64(arquivo);
+    const resp = await BancoDadosAPI.enviarUploadImagem("competidor", compId, arquivo.name, base64);
+    if (resp && resp.sucesso) {
+      this.aplicarEstadoRecebido(resp.estado);
+      const compAtualizado = this.obterCompetidorPorId(compId);
+      const imgEl = document.getElementById(indiceLado === 0 ? "fotoHeroi1" : "fotoHeroi2");
+      if (imgEl && compAtualizado && compAtualizado.fotoperfil) {
+        imgEl.src = compAtualizado.fotoperfil;
+      }
+      SintetizadorSom.tocarPulsoLinha();
+      this.mostrarAvisoFlutuante("FOTO SALVA NO BANCO E ATUALIZADA NA HORA!");
+    }
+  }
+
+  async uploadFotoDaFicha(evento) {
+    if (!this.competidorIdFichaAtual) return;
+    const arquivo = evento.target.files[0];
+    if (!arquivo) return;
+    const base64 = await this.lerArquivoBase64(arquivo);
+    const resp = await BancoDadosAPI.enviarUploadImagem("competidor", this.competidorIdFichaAtual, arquivo.name, base64);
+    if (resp && resp.sucesso) {
+      this.aplicarEstadoRecebido(resp.estado);
+      this.abrirModalFicha(this.competidorIdFichaAtual);
+      SintetizadorSom.tocarPulsoLinha();
+    }
+  }
+
+  async mostrarCompetidorNaHora(compId) {
+    if (!compId) return;
+    this.ultimoDestaqueVisto = Date.now() + 5000;
+    this.exibirOverlayApresentacaoCompetidor(compId);
+    try {
+      await BancoDadosAPI.destacarCompetidorNoTelao(compId);
+    } catch (e) {}
+  }
+
+  exibirOverlayApresentacaoCompetidor(compId) {
+    const comp = this.obterCompetidorPorId(compId);
+    if (!comp) return;
+    const tela = document.getElementById("telaApresentacaoCompetidor");
+    const cartao = document.getElementById("cartaoApresentacaoCompetidor");
+    const fotoBox = document.getElementById("apresentacaoFotoBox");
+    const etq = document.getElementById("apresentacaoEtiqueta");
+    const estiloEl = document.getElementById("apresentacaoEstilo");
+    if (!tela || !cartao || !fotoBox) return;
+
+    const ehVermelho = comp.lado === "vermelho";
+    cartao.classList.toggle("lado-vermelho", ehVermelho);
+    cartao.classList.toggle("lado-azul", !ehVermelho);
+    if (etq) etq.textContent = `LADO ${comp.lado.toUpperCase()} • POSIÇÃO #${(comp.posicao ?? 0) + 1}`;
+    document.getElementById("apresentacaoNome").textContent = comp.nome;
+    document.getElementById("apresentacaoCrew").textContent = comp.crew || "INDEPENDENTE";
+    if (estiloEl) {
+      estiloEl.textContent = comp.estilo || "ALL STYLE";
+      estiloEl.className = `tag-meta ${ehVermelho ? "tag-estilo-vermelho" : "tag-estilo-azul"}`;
+    }
+    document.getElementById("apresentacaoBio").textContent = comp.biografia || "";
+
+    const srcFoto = comp.fotoperfil ? comp.fotoperfil : this.gerarSilhuetaPadrao(comp.lado);
+    fotoBox.innerHTML = `<img src="${this.escaparHtml(srcFoto)}" alt="${this.escaparHtml(comp.nome)}">`;
+
+    SintetizadorSom.tocarPulsoLinha();
+    tela.classList.remove("oculto");
+  }
+
+  fecharApresentacaoCompetidor() {
+    document.getElementById("telaApresentacaoCompetidor")?.classList.add("oculto");
+  }
+
+  iniciarSincronizacaoTempoReal() {
+    setInterval(async () => {
+      try {
+        const editandoModal = ["modalCadastroCompetidores", "modalPatrocinadores"]
+        .some(id => !document.getElementById(id)?.classList.contains("oculto"));
+        if (editandoModal) return;
+
+        const info = await BancoDadosAPI.obterVersao();
+        if (this.versaoEstadoLocal === null) {
+          this.versaoEstadoLocal = info.versao;
+          return;
+        }
+        if (info.versao !== this.versaoEstadoLocal) {
+          this.versaoEstadoLocal = info.versao;
+          await this.sincronizarDoBanco();
+        }
+      } catch (e) {}
+    }, 2000);
   }
 
   async salvarTodosCompetidoresNoBanco() {
     const listaAtualizada = this.competidores.map(comp => ({
       id: comp.id,
       nome: document.getElementById(`campoNome_${comp.id}`)?.value.trim() || comp.nome,
-      crew: document.getElementById(`campoCrew_${comp.id}`)?.value.trim() || comp.crew,
-      estilo: document.getElementById(`campoEstilo_${comp.id}`)?.value.trim() || comp.estilo,
-      biografia: document.getElementById(`campoBio_${comp.id}`)?.value.trim() || ""
+                                                           crew: document.getElementById(`campoCrew_${comp.id}`)?.value.trim() || comp.crew,
+                                                           estilo: document.getElementById(`campoEstilo_${comp.id}`)?.value.trim() || comp.estilo,
+                                                           biografia: document.getElementById(`campoBio_${comp.id}`)?.value.trim() || ""
     }));
 
     const resp = await BancoDadosAPI.salvarTodosCompetidores(listaAtualizada);
@@ -1278,6 +1474,7 @@ class ChaveamentoPainel {
   abrirModalFicha(compId) {
     const comp = this.obterCompetidorPorId(compId);
     if (!comp) return;
+    this.competidorIdFichaAtual = comp.id;
 
     document.getElementById("fichaNome").textContent = comp.nome;
     document.getElementById("fichaCrew").textContent = comp.crew;
@@ -1292,8 +1489,8 @@ class ChaveamentoPainel {
 
     const avatar = document.getElementById("fichaAvatar");
     avatar.innerHTML = comp.fotoperfil
-      ? `<img src="${comp.fotoperfil}" alt="${comp.nome}">`
-      : `<i class="fa-solid fa-person-running" style="font-size:4rem; color:#fff;"></i>`;
+    ? `<img src="${this.escaparHtml(comp.fotoperfil)}" alt="${this.escaparHtml(comp.nome)}">`
+    : `<i class="fa-solid fa-person-running" style="font-size:4rem; color:#fff;"></i>`;
     avatar.style.borderColor = comp.lado === "vermelho" ? "#ff2e44" : "#00d4ff";
 
     document.getElementById("modalFichaCompetidor").classList.remove("oculto");
@@ -1304,7 +1501,7 @@ class ChaveamentoPainel {
   }
 
   // ===========================================================================
-  // PATROCINADORES CRUD + SISTEMA TELÃO FIFA
+  // PATROCINADORES CRUD + JANELA ROTATIVA + PASSAGEM + SISTEMA FIFA
   // ===========================================================================
 
   abrirModalPatrocinadores() {
@@ -1393,27 +1590,27 @@ class ChaveamentoPainel {
 
     this.patrocinadores.forEach(pat => {
       lista.innerHTML += `
-        <div class="cartao-patrocinador-admin" style="opacity:${pat.ativo ? 1 : 0.5};">
-          <img class="miniatura-logo-patrocinador" src="${pat.obterLogoSegura()}" alt="${pat.nome}">
-          <div class="info-patrocinador-admin">
-            <span class="nome-patrocinador-admin">${pat.nome}</span>
-            <span class="categoria-patrocinador-admin">${pat.categoria}</span>
-            <div class="regras-patrocinador-admin">
-              ${pat.exibir_entre_batalhas ? `<span class="selo-regra" style="background:rgba(255,215,0,0.22); color:#ffd700;">Entre Batalhas</span>` : ''}
-              ${pat.exibir_rodape ? `<span class="selo-regra">Rodapé</span>` : ''}
-              ${pat.exibir_fifa ? `<span class="selo-regra">FIFA</span>` : ''}
-              ${pat.exibir_telacheia ? `<span class="selo-regra">Tela Cheia</span>` : ''}
-              ${pat.exibir_piso3d ? `<span class="selo-regra piso3d">Piso 3D</span>` : ''}
-            </div>
-          </div>
-          <div class="acoes-patrocinador-admin">
-            <button class="botao-icone-patrocinador" title="Exibir Entre Batalhas" onclick="painel.alternarEntreBatalhasPatrocinador(${pat.id}, ${pat.exibir_entre_batalhas ? 1 : 0})"><i class="fa-solid fa-forward-step"></i></button>
-            <button class="botao-icone-patrocinador" title="Piso 3D" onclick="painel.alternarPiso3DPatrocinador(${pat.id}, ${pat.exibir_piso3d ? 1 : 0})"><i class="fa-solid fa-cube"></i></button>
-            <button class="botao-icone-patrocinador" title="Ativar/Desativar" onclick="painel.alternarAtivoPatrocinador(${pat.id}, ${pat.ativo ? 1 : 0})"><i class="fa-solid ${pat.ativo ? 'fa-eye' : 'fa-eye-slash'}"></i></button>
-            <button class="botao-icone-patrocinador" title="Testar FIFA" onclick="painel.exibirTarjaFifa(painel.patrocinadores.find(p => p.id === ${pat.id}))"><i class="fa-solid fa-play"></i></button>
-            <button class="botao-icone-patrocinador" title="Excluir" onclick="painel.removerPatrocinadorDoBanco(${pat.id})"><i class="fa-solid fa-trash"></i></button>
-          </div>
-        </div>
+      <div class="cartao-patrocinador-admin" style="opacity:${pat.ativo ? 1 : 0.5};">
+      <img class="miniatura-logo-patrocinador" src="${this.escaparHtml(pat.obterLogoSegura())}" alt="${this.escaparHtml(pat.nome)}">
+      <div class="info-patrocinador-admin">
+      <span class="nome-patrocinador-admin">${this.escaparHtml(pat.nome)}</span>
+      <span class="categoria-patrocinador-admin">${this.escaparHtml(pat.categoria)}</span>
+      <div class="regras-patrocinador-admin">
+      ${pat.exibir_entre_batalhas ? `<span class="selo-regra" style="background:rgba(255,215,0,0.22); color:#ffd700;">Entre Batalhas</span>` : ''}
+      ${pat.exibir_rodape ? `<span class="selo-regra">Rodapé</span>` : ''}
+      ${pat.exibir_fifa ? `<span class="selo-regra">FIFA</span>` : ''}
+      ${pat.exibir_telacheia ? `<span class="selo-regra">Tela Cheia</span>` : ''}
+      ${pat.exibir_piso3d ? `<span class="selo-regra piso3d">Piso 3D</span>` : ''}
+      </div>
+      </div>
+      <div class="acoes-patrocinador-admin">
+      <button class="botao-icone-patrocinador" title="Exibir Entre Batalhas" onclick="painel.alternarEntreBatalhasPatrocinador(${pat.id}, ${pat.exibir_entre_batalhas ? 1 : 0})"><i class="fa-solid fa-forward-step"></i></button>
+      <button class="botao-icone-patrocinador" title="Piso 3D" onclick="painel.alternarPiso3DPatrocinador(${pat.id}, ${pat.exibir_piso3d ? 1 : 0})"><i class="fa-solid fa-cube"></i></button>
+      <button class="botao-icone-patrocinador" title="Ativar/Desativar" onclick="painel.alternarAtivoPatrocinador(${pat.id}, ${pat.ativo ? 1 : 0})"><i class="fa-solid ${pat.ativo ? 'fa-eye' : 'fa-eye-slash'}"></i></button>
+      <button class="botao-icone-patrocinador" title="Testar FIFA" onclick="painel.exibirTarjaFifa(painel.patrocinadores.find(p => p.id === ${pat.id}))"><i class="fa-solid fa-play"></i></button>
+      <button class="botao-icone-patrocinador" title="Excluir" onclick="painel.removerPatrocinadorDoBanco(${pat.id})"><i class="fa-solid fa-trash"></i></button>
+      </div>
+      </div>
       `;
     });
 
@@ -1475,13 +1672,13 @@ class ChaveamentoPainel {
     if (ativos.length === 0) return;
 
     const criarPilula = (p) => `
-      <div class="pilula-patrocinador" onclick="painel.exibirTarjaFifa(painel.patrocinadores.find(x => x.id === ${p.id}))">
-        <img src="${p.obterLogoSegura()}" alt="${p.nome}">
-        <div>
-          <span class="pilula-cat">${p.categoria}</span>
-          <span class="pilula-nome">${p.nome}</span>
-        </div>
-      </div>
+    <div class="pilula-patrocinador" onclick="painel.exibirTarjaFifa(painel.patrocinadores.find(x => x.id === ${p.id}))">
+    <img src="${this.escaparHtml(p.obterLogoSegura())}" alt="${this.escaparHtml(p.nome)}">
+    <div>
+    <span class="pilula-cat">${this.escaparHtml(p.categoria)}</span>
+    <span class="pilula-nome">${this.escaparHtml(p.nome)}</span>
+    </div>
+    </div>
     `;
 
     const modo = this.configuracoes.modo_rodape || "scroll";
@@ -1505,18 +1702,99 @@ class ChaveamentoPainel {
     }
   }
 
+  obterPatrocinadoresJanelaCentral() {
+    return this.patrocinadores.filter(p => p.ativo);
+  }
+
+  renderizarJanelaRotativaPatrocinadores(comTransicao = false) {
+    const janela = document.getElementById("janelaRotativaPatrocinadores");
+    if (!janela) return;
+    const lista = this.obterPatrocinadoresJanelaCentral();
+    if (lista.length === 0) {
+      janela.classList.add("oculto");
+      return;
+    }
+    janela.classList.remove("oculto");
+    if (this.indiceJanelaPatrocinador >= lista.length) this.indiceJanelaPatrocinador = 0;
+
+    const pat = lista[this.indiceJanelaPatrocinador];
+    const corpo = document.getElementById("corpoJanelaPatrocinador");
+
+    const preencher = () => {
+      document.getElementById("rotativoPatrocinadorCategoria").textContent = pat.categoria || "PATROCÍNIO";
+      document.getElementById("rotativoPatrocinadorNome").textContent = pat.nome;
+      document.getElementById("rotativoPatrocinadorSlogan").textContent = pat.slogan || "All Street Rock 2026";
+      document.getElementById("rotativoPatrocinadorLogo").innerHTML =
+      `<img src="${this.escaparHtml(pat.obterLogoSegura())}" alt="${this.escaparHtml(pat.nome)}">`;
+
+      const pontosEl = document.getElementById("rotativoPatrocinadorPontos");
+      if (pontosEl) {
+        pontosEl.innerHTML = lista.map((item, idx) =>
+        `<span class="ponto-janela ${idx === this.indiceJanelaPatrocinador ? "ativo" : ""}" onclick="painel.irParaPatrocinadorJanela(${idx})" title="${this.escaparHtml(item.nome)}"></span>`
+        ).join("");
+      }
+    };
+
+    if (comTransicao && corpo) {
+      corpo.classList.add("trocando");
+      setTimeout(() => {
+        preencher();
+        corpo.classList.remove("trocando");
+      }, 220);
+    } else {
+      preencher();
+    }
+  }
+
+  irParaPatrocinadorJanela(indice) {
+    const lista = this.obterPatrocinadoresJanelaCentral();
+    if (lista.length === 0) return;
+    this.indiceJanelaPatrocinador = ((indice % lista.length) + lista.length) % lista.length;
+    this.inicioCicloJanelaPat = Date.now();
+    this.renderizarJanelaRotativaPatrocinadores(true);
+  }
+
+  iniciarRotacaoJanelaPatrocinadores() {
+    if (this.temporizadorJanelaPatrocinador) clearInterval(this.temporizadorJanelaPatrocinador);
+    this.inicioCicloJanelaPat = Date.now();
+    const duracaoMs = 5000;
+    this.temporizadorJanelaPatrocinador = setInterval(() => {
+      const lista = this.obterPatrocinadoresJanelaCentral();
+      const barra = document.getElementById("rotativoPatrocinadorProgresso");
+      if (this.janelaPatrocinadorPausada || lista.length <= 1) {
+        if (barra && lista.length <= 1) barra.style.width = "100%";
+        return;
+      }
+      const decorrido = Date.now() - this.inicioCicloJanelaPat;
+      if (barra) barra.style.width = `${Math.min(100, (decorrido / duracaoMs) * 100)}%`;
+      if (decorrido >= duracaoMs) {
+        this.indiceJanelaPatrocinador = (this.indiceJanelaPatrocinador + 1) % lista.length;
+        this.inicioCicloJanelaPat = Date.now();
+        this.renderizarJanelaRotativaPatrocinadores(true);
+      }
+    }, 100);
+  }
+
+  alternarPausaJanelaPatrocinadores() {
+    this.janelaPatrocinadorPausada = !this.janelaPatrocinadorPausada;
+    const btn = document.getElementById("btnRotativoPausar");
+    if (btn) {
+      btn.innerHTML = this.janelaPatrocinadorPausada
+      ? `<i class="fa-solid fa-play"></i>`
+      : `<i class="fa-solid fa-pause"></i>`;
+    }
+    this.inicioCicloJanelaPat = Date.now();
+  }
+
   reiniciarTemporizadorFifa() {
     if (this.temporizadorFifa) clearInterval(this.temporizadorFifa);
-    if (this.configuracoes.modo_fifa === "auto") {
-      const seg = Math.max(15, parseInt(this.configuracoes.intervalo_fifa || "45", 10));
-      this.temporizadorFifa = setInterval(() => this.dispararTarjaFifaAleatoria(false), seg * 1000);
-    }
+    // timer automático desativado — tarja só dispara manualmente (tecla P / botão)
   }
 
   dispararTarjaFifaAleatoria(manual = false) {
     if (!manual) {
       const abertos = ["modalCadastroCompetidores", "modalPatrocinadores", "modalFichaCompetidor", "vinhetaTelaCheia"]
-        .some(id => !document.getElementById(id)?.classList.contains("oculto"));
+      .some(id => !document.getElementById(id)?.classList.contains("oculto"));
       if (abertos) return;
     }
     const elegiveis = this.patrocinadores.filter(p => this.patrocinadorElegivelNaFase(p) && p.exibir_fifa);
@@ -1532,7 +1810,7 @@ class ChaveamentoPainel {
     document.getElementById("tarjaCategoria").textContent = patrocinador.categoria;
     document.getElementById("tarjaMarcaNome").textContent = patrocinador.nome;
     document.getElementById("tarjaMarcaSlogan").textContent = patrocinador.slogan || "ALL STREET ROCK 2026";
-    document.getElementById("tarjaLogoContainer").innerHTML = `<img src="${patrocinador.obterLogoSegura()}" alt="${patrocinador.nome}">`;
+    document.getElementById("tarjaLogoContainer").innerHTML = `<img src="${this.escaparHtml(patrocinador.obterLogoSegura())}" alt="${this.escaparHtml(patrocinador.nome)}">`;
 
     tarja.classList.remove("oculto", "saida-tarja");
     setTimeout(() => {
@@ -1551,7 +1829,7 @@ class ChaveamentoPainel {
     document.getElementById("vinhetaCategoria").textContent = pat.categoria;
     document.getElementById("vinhetaTitulo").textContent = pat.nome;
     document.getElementById("vinhetaSlogan").textContent = pat.slogan || "PATROCÍNIO OFICIAL";
-    document.getElementById("vinhetaLogoGrande").innerHTML = `<img src="${pat.obterLogoSegura()}" alt="${pat.nome}">`;
+    document.getElementById("vinhetaLogoGrande").innerHTML = `<img src="${this.escaparHtml(pat.obterLogoSegura())}" alt="${this.escaparHtml(pat.nome)}">`;
 
     const barra = document.getElementById("barraProgressoVinheta");
     barra.style.width = "0%";
@@ -1571,7 +1849,6 @@ class ChaveamentoPainel {
     document.getElementById("vinhetaTelaCheia").classList.add("oculto");
   }
 
-  /** Exibe a tela de passagem entre batalhas com todos os patrocinadores marcados para esse momento */
   exibirPassagemEntreBatalhas(motivo = "PASSAGEM ENTRE BATALHAS • APOIO OFICIAL", forcarManual = false) {
     let elegiveis = this.patrocinadores.filter(p => this.patrocinadorElegivelNaFase(p) && p.exibir_entre_batalhas);
     if (elegiveis.length === 0 && forcarManual) {
@@ -1591,12 +1868,12 @@ class ChaveamentoPainel {
     if (etiqueta) etiqueta.textContent = motivo;
 
     grade.innerHTML = elegiveis.map(p => `
-      <div class="cartao-patrocinador-passagem">
-        <img src="${p.obterLogoSegura()}" alt="${p.nome}">
-        <span class="patrocinador-passagem-cat">${p.categoria}</span>
-        <strong class="patrocinador-passagem-nome">${p.nome}</strong>
-        <span class="patrocinador-passagem-slogan">${p.slogan || ""}</span>
-      </div>
+    <div class="cartao-patrocinador-passagem">
+    <img src="${this.escaparHtml(p.obterLogoSegura())}" alt="${this.escaparHtml(p.nome)}">
+    <span class="patrocinador-passagem-cat">${this.escaparHtml(p.categoria)}</span>
+    <strong class="patrocinador-passagem-nome">${this.escaparHtml(p.nome)}</strong>
+    <span class="patrocinador-passagem-slogan">${this.escaparHtml(p.slogan || "")}</span>
+    </div>
     `).join("");
 
     SintetizadorSom.tocarVinhetaFifa();
@@ -1681,8 +1958,8 @@ class ChaveamentoPainel {
     const btn = document.getElementById("botaoSom");
     if (btn) {
       btn.innerHTML = SintetizadorSom.somAtivo
-        ? `<i class="fa-solid fa-volume-high"></i>`
-        : `<i class="fa-solid fa-volume-xmark"></i>`;
+      ? `<i class="fa-solid fa-volume-high"></i>`
+      : `<i class="fa-solid fa-volume-xmark"></i>`;
     }
   }
 
@@ -1739,7 +2016,6 @@ class ChaveamentoPainel {
       this.abrirTelaDuelo("final");
     });
 
-    // Duelo & Tempo
     document.getElementById("botaoFecharDuelo")?.addEventListener("click", () => {
       SintetizadorSom.tocarCliqueControle();
       this.fecharTelaDuelo();
@@ -1755,7 +2031,9 @@ class ChaveamentoPainel {
       this.pararTremorFotos();
       const aviso = document.getElementById("avisoTempoEsgotadoDuelo");
       if (aviso) {
-        aviso.innerHTML = `<i class="fa-solid fa-fire"></i> BATALHA ALL STYLE 1X1`;
+        const lado = this.confrontoAtivoDuelo ? this.confrontoAtivoDuelo.lado : "final";
+        const textoLado = lado === "final" ? "GRANDE FINAL • VERMELHO VS AZUL" : `BATALHA CHAVE ${lado.toUpperCase()}`;
+        aviso.innerHTML = `<i class="fa-solid fa-fire"></i> ${textoLado}`;
         aviso.classList.remove("tempo-esgotado");
       }
     });
@@ -1771,126 +2049,150 @@ class ChaveamentoPainel {
       SintetizadorSom.tocarCliqueControle();
       const iniciou = this.tempo.iniciarOuPausar(
         () => this.dispararChoqueFotos(),
-        () => this.iniciarTremorFotos(true),
-        () => {
-          this.pararTremorFotos();
-          const aviso = document.getElementById("avisoTempoEsgotadoDuelo");
-          if (aviso) {
-            aviso.innerHTML = `<i class="fa-solid fa-hourglass-end"></i> TEMPO ESGOTADO! CLIQUE NO VENCEDOR PARA AVANÇAR`;
-            aviso.classList.add("tempo-esgotado");
-          }
-          this.mostrarAvisoFlutuante("TEMPO DA BATALHA ENCERRADO! DEFINA O VENCEDOR");
-        }
+                                                 () => this.iniciarTremorFotos(true),
+                                                 () => {
+                                                   this.pararTremorFotos();
+                                                   const aviso = document.getElementById("avisoTempoEsgotadoDuelo");
+                                                   if (aviso) {
+                                                     aviso.innerHTML = `<i class="fa-solid fa-hourglass-end"></i> TEMPO ESGOTADO! CLIQUE NO VENCEDOR PARA AVANÇAR`;
+                                                     aviso.classList.add("tempo-esgotado");
+                                                   }
+                                                   this.mostrarAvisoFlutuante("TEMPO DA BATALHA ENCERRADO! DEFINA O VENCEDOR");
+                                                 }
       );
       if (!iniciou) this.pararTremorFotos();
     });
 
-    document.querySelectorAll(".botao-tempo-preset").forEach(btn => {
-      btn.addEventListener("click", (e) => {
-        SintetizadorSom.tocarCliqueControle();
-        this.tempo.definirDuracao(e.target.getAttribute("data-segundos"));
+      document.querySelectorAll(".botao-tempo-preset").forEach(btn => {
+        btn.addEventListener("click", (e) => {
+          SintetizadorSom.tocarCliqueControle();
+          this.tempo.definirDuracao(e.target.getAttribute("data-segundos"));
+        });
       });
-    });
 
-    document.getElementById("entradaTempoPersonalizado")?.addEventListener("change", (e) => {
-      this.tempo.definirDuracao(e.target.value);
-    });
+      document.getElementById("entradaTempoPersonalizado")?.addEventListener("change", (e) => {
+        this.tempo.definirDuracao(e.target.value);
+      });
 
-    // Modais Competidores
-    document.getElementById("botaoFecharModalCompetidores")?.addEventListener("click", () => this.fecharModalCadastroCompetidores());
-    document.getElementById("botaoSalvarCompetidores")?.addEventListener("click", () => this.salvarTodosCompetidoresNoBanco());
-    document.getElementById("botaoAplicarLote")?.addEventListener("click", () => this.aplicarListaEmLoteNoBanco());
-    document.getElementById("botaoSortearChaves")?.addEventListener("click", () => this.sortearChavesNoBanco());
-    document.getElementById("botaoExportarBanco")?.addEventListener("click", () => this.exportarBackupJson());
+      document.getElementById("botaoFecharModalCompetidores")?.addEventListener("click", () => this.fecharModalCadastroCompetidores());
+      document.getElementById("botaoSalvarCompetidores")?.addEventListener("click", () => this.salvarTodosCompetidoresNoBanco());
+      document.getElementById("botaoAplicarLote")?.addEventListener("click", () => this.aplicarListaEmLoteNoBanco());
+      document.getElementById("botaoSortearChaves")?.addEventListener("click", () => this.sortearChavesNoBanco());
+      document.getElementById("botaoExportarBanco")?.addEventListener("click", () => this.exportarBackupJson());
 
-    const abaFichas = document.getElementById("abaFichasIndividuais");
-    const abaLote = document.getElementById("abaColagemLote");
-    abaFichas?.addEventListener("click", () => {
-      abaFichas.classList.add("ativo");
-      abaLote.classList.remove("ativo");
-      document.getElementById("visaoFichasIndividuais").classList.remove("oculto");
-      document.getElementById("visaoColagemLote").classList.add("oculto");
-    });
-    abaLote?.addEventListener("click", () => {
-      abaLote.classList.add("ativo");
-      abaFichas.classList.remove("ativo");
-      document.getElementById("visaoColagemLote").classList.remove("oculto");
-      document.getElementById("visaoFichasIndividuais").classList.add("oculto");
-    });
+      const abaFichas = document.getElementById("abaFichasIndividuais");
+      const abaLote = document.getElementById("abaColagemLote");
+      abaFichas?.addEventListener("click", () => {
+        abaFichas.classList.add("ativo");
+        abaLote.classList.remove("ativo");
+        document.getElementById("visaoFichasIndividuais").classList.remove("oculto");
+        document.getElementById("visaoColagemLote").classList.add("oculto");
+      });
+      abaLote?.addEventListener("click", () => {
+        abaLote.classList.add("ativo");
+        abaFichas.classList.remove("ativo");
+        document.getElementById("visaoColagemLote").classList.remove("oculto");
+        document.getElementById("visaoFichasIndividuais").classList.add("oculto");
+      });
 
-    // Modais Patrocinadores, Passagem Entre Batalhas & Ficha
-    document.getElementById("botaoFecharModalPatrocinadores")?.addEventListener("click", () => this.fecharModalPatrocinadores());
-    document.getElementById("botaoAdicionarPatrocinador")?.addEventListener("click", () => this.cadastrarPatrocinadorNoBanco());
-    document.getElementById("botaoSalvarConfigPatrocinio")?.addEventListener("click", () => this.salvarConfiguracoesPatrocinio());
-    document.getElementById("botaoTestarFifa")?.addEventListener("click", () => this.dispararTarjaFifaAleatoria(true));
-    document.getElementById("botaoTestarEntreBatalhas")?.addEventListener("click", () => {
-      this.fecharModalPatrocinadores();
-      this.exibirPassagemEntreBatalhas("PASSAGEM ENTRE BATALHAS • TESTE DO TELÃO", true);
-    });
-    document.getElementById("botaoFecharVinheta")?.addEventListener("click", () => this.fecharVinhetaTelaCheia());
-    document.getElementById("botaoContinuarProximaBatalha")?.addEventListener("click", () => {
-      SintetizadorSom.tocarCliqueControle();
-      this.fecharPassagemEntreBatalhas();
-    });
-    document.getElementById("botaoFecharModalFicha")?.addEventListener("click", () => this.fecharModalFicha());
-
-    // Título da categoria editável salvo direto no banco SQLite
-    const titCat = document.getElementById("tituloCategoria");
-    titCat?.addEventListener("click", () => {
-      titCat.contentEditable = "true";
-      titCat.focus();
-    });
-    titCat?.addEventListener("blur", async () => {
-      titCat.contentEditable = "false";
-      await BancoDadosAPI.salvarConfiguracoes({ titulo_categoria: titCat.textContent.trim() });
-    });
-
-    window.addEventListener("resize", () => this.desenharLinhasChaveamento());
-    document.addEventListener("fullscreenchange", () => {
-      const emTelaCheia = Boolean(document.fullscreenElement);
-      document.body.classList.toggle("tela-cheia-ativa", emTelaCheia);
-      setTimeout(() => {
-        if (window.Cenario3D) window.Cenario3D.aoRedimensionar();
-        this.desenharLinhasChaveamento();
-      }, 120);
-      setTimeout(() => {
-        if (window.Cenario3D) window.Cenario3D.aoRedimensionar();
-        this.desenharLinhasChaveamento();
-      }, 360);
-    });
-
-    window.addEventListener("keydown", (e) => {
-      if (e.target.matches("input, textarea, select") || e.target.isContentEditable) return;
-      if (e.key === "Escape") {
-        this.fecharTelaDuelo();
-        this.fecharModalCadastroCompetidores();
+      document.getElementById("botaoFecharModalPatrocinadores")?.addEventListener("click", () => this.fecharModalPatrocinadores());
+      document.getElementById("botaoAdicionarPatrocinador")?.addEventListener("click", () => this.cadastrarPatrocinadorNoBanco());
+      document.getElementById("botaoSalvarConfigPatrocinio")?.addEventListener("click", () => this.salvarConfiguracoesPatrocinio());
+      document.getElementById("botaoTestarFifa")?.addEventListener("click", () => this.dispararTarjaFifaAleatoria(true));
+      document.getElementById("botaoTestarEntreBatalhas")?.addEventListener("click", () => {
         this.fecharModalPatrocinadores();
-        this.fecharModalFicha();
-        this.fecharVinhetaTelaCheia();
+        this.exibirPassagemEntreBatalhas("PASSAGEM ENTRE BATALHAS • TESTE DO TELÃO", true);
+      });
+      document.getElementById("botaoFecharVinheta")?.addEventListener("click", () => this.fecharVinhetaTelaCheia());
+      document.getElementById("botaoContinuarProximaBatalha")?.addEventListener("click", () => {
+        SintetizadorSom.tocarCliqueControle();
         this.fecharPassagemEntreBatalhas();
-      } else if (e.key === " " && !document.getElementById("telaDuelo").classList.contains("oculto")) {
-        e.preventDefault();
-        document.getElementById("botaoIniciarPausarTempo").click();
-      } else if ((e.key === "b" || e.key === "B") && !document.getElementById("telaDuelo").classList.contains("oculto")) {
-        this.dispararChoqueFotos();
-      } else if ((e.key === "z" || e.key === "Z") && !document.getElementById("telaDuelo").classList.contains("oculto")) {
-        this.alternarFotosDePerto();
-      } else if (e.key === "p" || e.key === "P") {
-        this.exibirPassagemEntreBatalhas("PASSAGEM ENTRE BATALHAS • APOIO OFICIAL", true);
-      } else if (e.key === "t" || e.key === "T") {
-        this.alternarTelaoLimpo();
-      } else if (e.key === "l" || e.key === "L") {
-        this.alternarTrava3D();
-      } else if (e.key === "m" || e.key === "M") {
-        this.alternarSom();
-      } else if (e.key === "f" || e.key === "F") {
-        this.alternarTelaCheia();
-      }
-    });
+      });
+      document.getElementById("botaoFecharModalFicha")?.addEventListener("click", () => this.fecharModalFicha());
+
+      document.getElementById("btnRotativoAnterior")?.addEventListener("click", () => {
+        SintetizadorSom.tocarCliqueControle();
+        this.irParaPatrocinadorJanela(this.indiceJanelaPatrocinador - 1);
+      });
+      document.getElementById("btnRotativoProximo")?.addEventListener("click", () => {
+        SintetizadorSom.tocarCliqueControle();
+        this.irParaPatrocinadorJanela(this.indiceJanelaPatrocinador + 1);
+      });
+      document.getElementById("btnRotativoPausar")?.addEventListener("click", () => {
+        SintetizadorSom.tocarCliqueControle();
+        this.alternarPausaJanelaPatrocinadores();
+      });
+      document.getElementById("corpoJanelaPatrocinador")?.addEventListener("click", () => {
+        const lista = this.obterPatrocinadoresJanelaCentral();
+        const pat = lista[this.indiceJanelaPatrocinador];
+        if (pat) this.exibirTarjaFifa(pat);
+      });
+        document.getElementById("botaoMostrarFichaNoTelao")?.addEventListener("click", () => {
+          if (this.competidorIdFichaAtual) {
+            this.fecharModalFicha();
+            this.mostrarCompetidorNaHora(this.competidorIdFichaAtual);
+          }
+        });
+        document.getElementById("botaoFecharApresentacao")?.addEventListener("click", () => {
+          this.fecharApresentacaoCompetidor();
+        });
+
+        const titCat = document.getElementById("tituloCategoria");
+        titCat?.addEventListener("click", () => {
+          titCat.contentEditable = "true";
+          titCat.focus();
+        });
+        titCat?.addEventListener("blur", async () => {
+          titCat.contentEditable = "false";
+          await BancoDadosAPI.salvarConfiguracoes({ titulo_categoria: titCat.textContent.trim() });
+        });
+
+        window.addEventListener("resize", () => this.desenharLinhasChaveamento());
+        document.addEventListener("fullscreenchange", () => {
+          const emTelaCheia = Boolean(document.fullscreenElement);
+          document.body.classList.toggle("tela-cheia-ativa", emTelaCheia);
+          setTimeout(() => {
+            if (window.Cenario3D) window.Cenario3D.aoRedimensionar();
+            this.desenharLinhasChaveamento();
+          }, 120);
+          setTimeout(() => {
+            if (window.Cenario3D) window.Cenario3D.aoRedimensionar();
+            this.desenharLinhasChaveamento();
+          }, 360);
+        });
+
+        window.addEventListener("keydown", (e) => {
+          if (e.target.matches("input, textarea, select") || e.target.isContentEditable) return;
+          if (e.key === "Escape") {
+            this.fecharTelaDuelo();
+            this.fecharModalCadastroCompetidores();
+            this.fecharModalPatrocinadores();
+            this.fecharModalFicha();
+            this.fecharVinhetaTelaCheia();
+            this.fecharPassagemEntreBatalhas();
+            this.fecharApresentacaoCompetidor();
+          } else if (e.key === " " && !document.getElementById("telaDuelo").classList.contains("oculto")) {
+            e.preventDefault();
+            document.getElementById("botaoIniciarPausarTempo").click();
+          } else if ((e.key === "b" || e.key === "B") && !document.getElementById("telaDuelo").classList.contains("oculto")) {
+            this.dispararChoqueFotos();
+          } else if ((e.key === "z" || e.key === "Z") && !document.getElementById("telaDuelo").classList.contains("oculto")) {
+            this.alternarFotosDePerto();
+          } else if (e.key === "p" || e.key === "P") {
+            this.exibirPassagemEntreBatalhas("PASSAGEM ENTRE BATALHAS • APOIO OFICIAL", true);
+          } else if (e.key === "t" || e.key === "T") {
+            this.alternarTelaoLimpo();
+          } else if (e.key === "l" || e.key === "L") {
+            this.alternarTrava3D();
+          } else if (e.key === "m" || e.key === "M") {
+            this.alternarSom();
+          } else if (e.key === "f" || e.key === "F") {
+            this.alternarTelaCheia();
+          }
+        });
   }
 }
 
-// Instância global acessível pelos eventos da interface
 const painel = new ChaveamentoPainel();
 window.painel = painel;
 
