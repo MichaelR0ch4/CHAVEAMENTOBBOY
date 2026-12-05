@@ -21,6 +21,7 @@ import sqlite3
 import time
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
+import binascii
 
 PORTA = 8099
 DIRETORIO_BASE = os.path.dirname(os.path.abspath(__file__))
@@ -236,6 +237,54 @@ def recriar_confrontos_banco(cur, mapa_pos, modelo="16"):
         VALUES (?, ?, ?, ?, ?, ?, ?)
     """, confrontos_iniciais)
 
+def propagar_ou_limpar_proxima_fase(cur, fase, idx, novo_id):
+    """Atualiza o slot na próxima fase e invalida resultados posteriores caso o participante mude."""
+    if fase == "oitavas":
+        prox_id = f"q{idx // 2}"
+        prox_fase, prox_idx = "quartas", idx // 2
+        col = "competidor1_id" if idx % 2 == 0 else "competidor2_id"
+    elif fase == "quartas":
+        prox_id = f"s{idx // 2}"
+        prox_fase, prox_idx = "semifinais", idx // 2
+        col = "competidor1_id" if idx % 2 == 0 else "competidor2_id"
+    elif fase == "semifinais":
+        prox_id = "final"
+        prox_fase, prox_idx = "final", 0
+        col = "competidor1_id" if idx == 0 else "competidor2_id"
+    else:
+        return
+
+    prox = cur.execute("SELECT * FROM confrontos WHERE id = ?", (prox_id,)).fetchone()
+    if not prox:
+        return
+
+    mudou = prox[col] != novo_id
+    cur.execute(f"UPDATE confrontos SET {col} = ? WHERE id = ?", (novo_id, prox_id))
+
+    if mudou and prox["vencedor_id"] is not None:
+        cur.execute("UPDATE confrontos SET vencedor_id = NULL WHERE id = ?", (prox_id,))
+        if prox_fase == "final":
+            cur.execute("INSERT OR REPLACE INTO configuracoes (chave, valor) VALUES ('campeao_id', '')")
+        else:
+            propagar_ou_limpar_proxima_fase(cur, prox_fase, prox_idx, None)
+
+
+def recalcular_placar_competidores(cur):
+    """Recalcula pontos e derrotas exatamente a partir da tabela de confrontos."""
+    cur.execute("UPDATE competidores SET pontos = 0, derrotas = 0")
+    decididos = cur.execute(
+        "SELECT competidor1_id, competidor2_id, vencedor_id FROM confrontos WHERE vencedor_id IS NOT NULL"
+    ).fetchall()
+    for row in decididos:
+        v = row["vencedor_id"]
+        c1 = row["competidor1_id"]
+        c2 = row["competidor2_id"]
+        p = c2 if c1 == v else c1
+        if v is not None:
+            cur.execute("UPDATE competidores SET pontos = pontos + 1 WHERE id = ?", (v,))
+        if p is not None:
+            cur.execute("UPDATE competidores SET derrotas = derrotas + 1 WHERE id = ?", (p,))
+
 
 def carregar_estado_completo():
     """Lê todos os dados do SQLite para enviar ao painel."""
@@ -270,15 +319,16 @@ def salvar_imagem_upload(tipo, referencia_id, nome_arquivo, dados_base64):
     if extensao not in ("png", "jpg", "webp", "gif", "svg"):
         extensao = "png"
 
-    bytes_img = base64.b64decode(conteudo_b64)
+    bytes_img = base64.b64decode(conteudo_b64, validate=True)
     timestamp = int(time.time() * 1000)
+    ref_segura = re.sub(r"[^a-zA-Z0-9_-]", "", str(referencia_id)) or "0"
 
     if tipo == "patrocinador":
-        nome_limpo = f"patrocinador_{referencia_id}_{timestamp}.{extensao}"
+        nome_limpo = f"patrocinador_{ref_segura}_{timestamp}.{extensao}"
         caminho_fisico = os.path.join(PASTA_UPLOADS_PATROCINADORES, nome_limpo)
         caminho_url = f"/uploads/patrocinadores/{nome_limpo}"
     else:
-        nome_limpo = f"competidor_{referencia_id}_{timestamp}.{extensao}"
+        nome_limpo = f"competidor_{ref_segura}_{timestamp}.{extensao}"
         caminho_fisico = os.path.join(PASTA_UPLOADS_COMPETIDORES, nome_limpo)
         caminho_url = f"/uploads/competidores/{nome_limpo}"
 
@@ -296,7 +346,13 @@ class ManipuladorPainel(SimpleHTTPRequestHandler):
         rel = parsed.lstrip("/")
         if not rel:
             rel = "index.html"
-        return os.path.join(DIRETORIO_BASE, rel.replace("/", os.sep))
+        base_real = os.path.realpath(DIRETORIO_BASE)
+        destino = os.path.realpath(os.path.join(base_real, rel.replace("/", os.sep)))
+        if destino != base_real and not destino.startswith(base_real + os.sep):
+            return os.path.join(base_real, "__bloqueado__")
+        if rel.lower() == "banco" or rel.lower().startswith("banco/"):
+            return os.path.join(base_real, "__bloqueado__")
+        return destino
 
     def enviar_json(self, dados, status=200):
         corpo = json.dumps(dados, ensure_ascii=False).encode("utf-8")
@@ -485,37 +541,21 @@ class ManipuladorPainel(SimpleHTTPRequestHandler):
                 conn.close()
                 return self.enviar_json({"erro": "Confronto não encontrado"}, 404)
 
-            c1 = conf["competidor1_id"]
-            c2 = conf["competidor2_id"]
-            perdedor_id = c2 if c1 == vencedor_id else c1
+            if vencedor_id not in (conf["competidor1_id"], conf["competidor2_id"]):
+                conn.close()
+                return self.enviar_json({"erro": "Vencedor não pertence a este confronto"}, 400)
 
-            # Atualiza vencedor do confronto atual
+            if conf["vencedor_id"] == vencedor_id:
+                conn.close()
+                return self.enviar_json({"sucesso": True, "estado": carregar_estado_completo()})
+
             cur.execute("UPDATE confrontos SET vencedor_id = ? WHERE id = ?", (vencedor_id, confronto_id))
-
-            # Atualiza pontos e derrotas dos competidores no banco
-            if vencedor_id is not None:
-                cur.execute("UPDATE competidores SET pontos = pontos + 1 WHERE id = ?", (vencedor_id,))
-            if perdedor_id is not None:
-                cur.execute("UPDATE competidores SET derrotas = derrotas + 1 WHERE id = ?", (perdedor_id,))
-
-            fase = conf["fase"]
-            idx = conf["indice"]
-
-            # Propaga o vencedor para a próxima fase do chaveamento
-            if fase == "oitavas":
-                q_id = f"q{idx // 2}"
-                coluna = "competidor1_id" if idx % 2 == 0 else "competidor2_id"
-                cur.execute(f"UPDATE confrontos SET {coluna} = ? WHERE id = ?", (vencedor_id, q_id))
-            elif fase == "quartas":
-                s_id = f"s{idx // 2}"
-                coluna = "competidor1_id" if idx % 2 == 0 else "competidor2_id"
-                cur.execute(f"UPDATE confrontos SET {coluna} = ? WHERE id = ?", (vencedor_id, s_id))
-            elif fase == "semifinais":
-                coluna = "competidor1_id" if idx == 0 else "competidor2_id"
-                cur.execute(f"UPDATE confrontos SET {coluna} = ? WHERE id = ?", (vencedor_id, "final"))
-            elif fase == "final":
+            if conf["fase"] == "final":
                 cur.execute("INSERT OR REPLACE INTO configuracoes (chave, valor) VALUES ('campeao_id', ?)", (str(vencedor_id),))
+            else:
+                propagar_ou_limpar_proxima_fase(cur, conf["fase"], conf["indice"], vencedor_id)
 
+            recalcular_placar_competidores(cur)
             conn.commit()
             conn.close()
             return self.enviar_json({"sucesso": True, "estado": carregar_estado_completo()})
@@ -697,14 +737,17 @@ class ManipuladorPainel(SimpleHTTPRequestHandler):
 
         # EXCLUIR COMPETIDOR (DELETE) -> Limpa dados para vaga em aberto mantendo integridade das 16 chaves
         match_comp = re.match(r"^/api/competidores/(\d+)$", caminho)
-        if match_comp:
+       if match_comp:
             comp_id = int(match_comp.group(1))
             conn = obter_conexao_banco()
             cur = conn.cursor()
-            cur.execute("DELETE FROM competidores WHERE id = ?", (comp_id,))
-            cur.execute("UPDATE confrontos SET competidor1_id = NULL WHERE competidor1_id = ?", (comp_id,))
-            cur.execute("UPDATE confrontos SET competidor2_id = NULL WHERE competidor2_id = ?", (comp_id,))
+            cur.execute("""
+                UPDATE competidores
+                SET nome = 'Vaga em Aberto', crew = '', estilo = 'All Style', biografia = '', fotoperfil = '', pontos = 0, derrotas = 0
+                WHERE id = ?
+            """, (comp_id,))
             cur.execute("UPDATE confrontos SET vencedor_id = NULL WHERE vencedor_id = ?", (comp_id,))
+            recalcular_placar_competidores(cur)
             conn.commit()
             conn.close()
             return self.enviar_json({"sucesso": True, "estado": carregar_estado_completo()})

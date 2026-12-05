@@ -737,9 +737,6 @@
   opacity: 1;
   pointer-events: auto;
 }
-  justify-content: center;
-  flex-shrink: 0;
-}
 
 .emblema-versus-final {
   display: flex;
@@ -1896,4 +1893,24 @@
 @keyframes pulsarTempoEsgotado {
   from { transform: scale(1); box-shadow: 0 0 8px rgba(255, 215, 0, 0.3); }
   to { transform: scale(1.03); box-shadow: 0 0 18px rgba(255, 46, 68, 0.75); }
+}
+
+.patrocinador-passagem-cat {
+  font-family: var(--fonte-bebas);
+  font-size: 0.78rem;
+  letter-spacing: 1.5px;
+  color: var(--ouro-campeao) !important;
+}
+
+.patrocinador-passagem-nome {
+  font-family: var(--fonte-bebas);
+  font-size: 1.35rem;
+  color: #ffffff;
+  letter-spacing: 1px;
+}
+
+.patrocinador-passagem-slogan {
+  font-family: var(--fonte-corpo) !important;
+  font-size: 0.72rem !important;
+  color: rgba(255, 255, 255, 0.75) !important;
 }
