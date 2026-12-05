@@ -93,9 +93,9 @@ const Cenario3D = {
 
         this.passoBloom = new THREE.UnrealBloomPass(
           new THREE.Vector2(largura, altura),
-          1.35,
-          0.6,
-          0.2
+                                                    1.35,
+                                                    0.6,
+                                                    0.2
         );
         this.compositor.addPass(this.passoBloom);
       }
@@ -124,6 +124,7 @@ const Cenario3D = {
     posicoesHolofotes.forEach((pos, idx) => {
       const holofote = new THREE.SpotLight(coresHolofotes[idx], 8.5, 115, Math.PI / 5.0, 0.4, 1.1);
       holofote.position.copy(pos);
+      holofote.userData.posBase = pos.clone();
       holofote.target.position.set(idx % 2 === 0 ? -12 : 12, 0, 0);
       this.cena.add(holofote);
       this.cena.add(holofote.target);
@@ -131,7 +132,7 @@ const Cenario3D = {
 
       const lampada = new THREE.Mesh(
         new THREE.SphereGeometry(0.75, 16, 16),
-        new THREE.MeshBasicMaterial({ color: coresHolofotes[idx] })
+                                     new THREE.MeshBasicMaterial({ color: coresHolofotes[idx] })
       );
       lampada.position.copy(pos);
       this.cena.add(lampada);
@@ -437,7 +438,7 @@ const Cenario3D = {
 
     const base = new THREE.Mesh(
       new THREE.CylinderGeometry(1.6, 2.0, 1.4, 32),
-      new THREE.MeshStandardMaterial({ color: 0x111111, metalness: 0.9, roughness: 0.2 })
+                                new THREE.MeshStandardMaterial({ color: 0x111111, metalness: 0.9, roughness: 0.2 })
     );
     grupo.add(base);
 
@@ -582,8 +583,9 @@ const Cenario3D = {
 
       this.holofotes.forEach((h, idx) => {
         const deslocamento = idx * Math.PI * 0.5;
-        h.position.x += Math.sin(tempo * 0.85 + deslocamento) * 0.18;
-        h.position.z += Math.cos(tempo * 0.7 + deslocamento) * 0.18;
+        const base = h.userData.posBase || h.position;
+        h.position.x = base.x + Math.sin(tempo * 0.85 + deslocamento) * 4.5;
+        h.position.z = base.z + Math.cos(tempo * 0.7 + deslocamento) * 3.5;
         if (this.conesLuz[idx]) {
           this.conesLuz[idx].position.x = h.position.x;
           this.conesLuz[idx].position.z = h.position.z;
